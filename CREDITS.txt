@@ -1,0 +1,12 @@
+aarose
+CN backend integration and aarose distribution by aameow.
+
+Based on Rose 1.5.5 by Alban1911 and the Rose Team.
+https://github.com/Alban1911/Rose
+See LICENSE for the original Rose copyright and license.
+
+Game overlay tools: CSLOL / LeagueToolkit contributors.
+https://github.com/LeagueToolkit/cslol-manager
+
+Client extension runtime: Pengu Loader contributors.
+https://github.com/PenguLoader/PenguLoader
