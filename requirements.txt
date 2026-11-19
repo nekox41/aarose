@@ -2,7 +2,7 @@
 
 # App requirements
 # Security: All dependencies pinned to specific versions to prevent supply chain attacks
-psutil==5.9.8
+psutil==7.1.0
 requests==2.31.0
 # SOCKS support for requests: without it, a SOCKS system proxy fails every
 # skin download with "Missing dependencies for SOCKS support" (#454)
@@ -10,10 +10,11 @@ PySocks==1.7.1
 urllib3==2.0.7
 websocket-client==1.7.0
 websockets==12.0
-Pillow==10.4.0
+Pillow==11.3.0
 pystray==0.19.5
 xxhash==4.0.1
 zstandard==0.25.0
+miniupnpc==2.3.3
 
 # Build requirements
-pyinstaller==6.3.0
+pyinstaller==6.16.0

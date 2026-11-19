@@ -1,0 +1,83 @@
+name: Windows Installer Release
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/master'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+          architecture: x64
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Install Inno Setup 6.7.4
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          $innoDir = Join-Path $env:RUNNER_TEMP 'Inno Setup 6.7.4'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $installer
+          $expected = 'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c'
+          if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $expected) {
+            throw 'Inno Setup installer SHA-256 mismatch.'
+          }
+          $process = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', "/DIR=`"$innoDir`"" -WindowStyle Hidden -Wait -PassThru
+          $compiler = Join-Path $innoDir 'ISCC.exe'
+          if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
+            throw "Inno Setup installation failed with exit code $($process.ExitCode)."
+          }
+          "INNO_SETUP_PATH=$compiler" >> $env:GITHUB_ENV
+
+      - name: Build aarose
+        run: python -m PyInstaller --noconfirm Rose.spec
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          & $env:INNO_SETUP_PATH installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installer = Get-Item -LiteralPath 'installer/rose-setup.exe'
+          if ($installer.Length -eq 0) { throw 'Windows installer is empty.' }
+          $hash = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($installer.Name)" | Set-Content 'installer/rose-setup.exe.sha256' -Encoding ascii
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "build-$env:GITHUB_SHA"
+          $shortSha = $env:GITHUB_SHA.Substring(0, 7)
+          $assets = @('installer/rose-setup.exe', 'installer/rose-setup.exe.sha256')
+          $release = gh release view $tag --json isDraft 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            if (($release | ConvertFrom-Json).isDraft) {
+              gh release upload $tag @assets --clobber
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              gh release edit $tag --draft=false
+              exit $LASTEXITCODE
+            }
+            Write-Host "Release $tag is already published."
+            exit 0
+          }
+          gh release create $tag @assets --target $env:GITHUB_SHA --title "aarose Windows build $shortSha" --notes "Windows x64 installer built from master commit $env:GITHUB_SHA."
+          exit $LASTEXITCODE
