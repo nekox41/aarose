@@ -122,7 +122,7 @@ class SkinSyncTests(unittest.TestCase):
     def sync(self):
         return SkinSync(
             self.downloader._resolve_local_path,
-            [self.skins, self.downloader.classic_dir, self.downloader.resources_dir],
+            [self.skins, self.downloader.resources_dir],
             self.skins,
             workers=2,
         ).run()
@@ -134,11 +134,24 @@ class SkinSyncTests(unittest.TestCase):
         result = self.sync()
 
         self.assertTrue(result.complete)
-        self.assertEqual(result.downloaded, 5)
+        self.assertEqual(result.downloaded, 4)
         for path, data in self.github.files.items():
-            self.assertEqual(self.local(path).read_bytes(), data, path)
+            if not path.startswith("classic/"):
+                self.assertEqual(self.local(path).read_bytes(), data, path)
         self.assertTrue(all(f"/{COMMIT}/" in url for url in self.github.downloads()))  # pinned to the commit
         self.assertEqual(self.local("classic/1/1001/1001.fantome").parent.parent.parent, self.root / "classic")
+
+    def test_classic_is_skipped_including_cached_manifest(self):
+        self.sync()
+        classic = self.local("classic/1/1001/1001.fantome")
+        self.assertFalse(classic.exists())
+        classic.parent.mkdir(parents=True)
+        classic.write_bytes(b"existing classic")
+        self.github.calls.clear()
+        result = self.sync()  # HTTP 304 reads the cached manifest
+        self.assertTrue(result.complete)
+        self.assertEqual(classic.read_bytes(), b"existing classic")
+        self.assertFalse(any("/classic/" in url for url in self.github.calls))
 
     def test_an_unchanged_library_downloads_nothing(self):
         self.sync()
@@ -197,8 +210,8 @@ class SkinSyncTests(unittest.TestCase):
         second = self.sync()
 
         self.assertTrue(second.complete)
-        self.assertEqual(second.downloaded, 3)  # the two that landed are not fetched again
-        self.assertEqual(len(self.github.downloads()), 3)
+        self.assertEqual(second.downloaded, 2)  # the two that landed are not fetched again
+        self.assertEqual(len(self.github.downloads()), 2)
 
     def test_files_the_library_no_longer_has_are_removed(self):
         self.sync()

@@ -47,7 +47,7 @@ REPO = "Alban1911/LeagueSkins"
 MANIFEST_URL = f"https://raw.githubusercontent.com/{REPO}/manifest/manifest.json"
 RAW_BASE = f"https://raw.githubusercontent.com/{REPO}"
 TREE_API_URL = f"https://api.github.com/repos/{REPO}/git/trees/main?recursive=1"
-SYNCED_FOLDERS = ("skins", "classic", "resources")
+SYNCED_FOLDERS = ("skins", "resources")
 MANIFEST_VERSION = 1
 
 STATE_FILE = ".skin_sync_state.json"
@@ -163,7 +163,8 @@ class SkinSync:
         for entry in data.get("files") or []:
             try:
                 path, sha, size = entry
-                files[str(path)] = (str(sha), int(size))
+                if str(path).split("/", 1)[0] in SYNCED_FOLDERS:
+                    files[str(path)] = (str(sha), int(size))
             except (TypeError, ValueError):
                 return None
         if not any(path.startswith("skins/") for path in files):

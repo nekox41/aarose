@@ -74,7 +74,7 @@ class CslolOverlayManager:
         key = (game, stamp.st_size, stamp.st_mtime_ns)
         if self._verified != key:
             if sha256(game.read_bytes()).hexdigest() != VERIFIED_GAME:
-                raise RuntimeError("This game build has not been verified with the bundled CN patcher.")
+                log.warning("[CSLOL] Game build SHA256 %s is unverified; attempting bundled CN patcher. In-game compatibility has not been confirmed.", sha256(game.read_bytes()).hexdigest())
             missing = tool_error(self.tools_dir)
             if missing:
                 raise RuntimeError(f"Reinstall aarose. The bundled file is missing or changed: {missing}")

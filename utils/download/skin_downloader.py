@@ -261,7 +261,8 @@ def download_skins_on_startup(
         # Note: Tray status is now managed by AppStatus class in main.py
         # This function just downloads and returns success/failure
         
-        from utils.download.repo_downloader import download_skins_from_repo
+        from utils.download.repo_downloader import cleanup_legacy_classic, download_skins_from_repo
+        cleanup_legacy_classic()
         log.info("Syncing the skin library...")
         result = download_skins_from_repo(
             target_dir,

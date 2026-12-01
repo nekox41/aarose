@@ -7,10 +7,11 @@ only the files that differ are downloaded, from raw.githubusercontent.com, with
 no GitHub API call.
 """
 
+import shutil
 from pathlib import Path
 from typing import Callable, Optional, Dict
 from utils.core.logging import get_logger
-from utils.core.paths import get_classic_skins_dir, get_skins_dir, get_user_data_dir
+from utils.core.paths import get_skins_dir, get_user_data_dir
 from utils.core.safe_extract import is_safe_path
 
 log = get_logger()
@@ -18,8 +19,27 @@ log = get_logger()
 ProgressCallback = Callable[[int, Optional[str]], None]
 
 
+def cleanup_legacy_classic() -> None:
+    """Remove only the obsolete library inside aarose's user data directory."""
+    root = get_user_data_dir().resolve()
+    classic = root / "classic"
+    try:
+        if not classic.exists():
+            return
+        # Never recurse through a redirected directory outside the data root.
+        if classic.is_symlink() or classic.is_junction() or classic.resolve().parent != root:
+            log.warning("[SKINS] Skipping redirected classic directory: %s", classic)
+            return
+        if not classic.is_dir():
+            return
+        shutil.rmtree(classic)
+        log.info("[SKINS] Removed obsolete classic library: %s", classic)
+    except OSError as error:
+        log.warning("[SKINS] Could not remove obsolete classic library; will retry next startup: %s", error)
+
+
 class RepoDownloader:
-    """Keeps the local skin library (skins/, classic/ and resources/) in sync with LeagueSkins"""
+    """Keeps the local skin library (skins/ and resources/) in sync with LeagueSkins"""
     
     def __init__(
         self,
@@ -32,7 +52,7 @@ class RepoDownloader:
 
         # Rift Classic skins (the repository's classic/ folder) and the resources
         # folder sit next to the skins (a library given its own folder keeps them there)
-        self.classic_dir = get_classic_skins_dir() if target_dir is None else self.target_dir.parent / "classic"
+        self.classic_dir = (get_user_data_dir() if target_dir is None else self.target_dir.parent) / "classic"
         self.resources_dir = (get_user_data_dir() if target_dir is None else self.target_dir.parent) / "resources"
     
     def _emit_progress(self, percent: float, message: Optional[str] = None):
@@ -67,7 +87,7 @@ class RepoDownloader:
 
         sync = SkinSync(
             resolve=self._resolve_local_path,
-            roots=[self.target_dir, self.classic_dir, self.resources_dir],
+            roots=[self.target_dir, self.resources_dir],
             state_dir=self.target_dir,
             progress=self._emit_progress,
         )
