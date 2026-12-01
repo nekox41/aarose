@@ -143,3 +143,7 @@ relay-worker/.wrangler/
 
 # Local test suites
 /test/
+
+# Local diagnostics for abandoned slot experiments
+/analysis/
+/slot-dependency-validation.json
