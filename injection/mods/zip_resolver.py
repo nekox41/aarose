@@ -49,6 +49,12 @@ class ZipResolver:
             skin_name: Optional base skin name for chroma lookup
             champion_id: Optional champion ID for path construction.
         """
+        from utils.core.paths import get_skins_dir
+        import re
+        match = re.fullmatch(r'(?:skin_|chroma_)?([0-9]+)', str(chroma_id or zip_arg))
+        if match and self.zips_dir.resolve() == get_skins_dir().resolve():
+            from utils.download.skin_cache import cache
+            return cache.ensure(match[1])
         log.debug(f"[INJECT] Resolving zip for: '{zip_arg}' (chroma_id: {chroma_id}, skin_name: {skin_name})")
         cand = Path(zip_arg)
         if cand.exists():

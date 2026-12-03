@@ -147,3 +147,13 @@ relay-worker/.wrangler/
 # Local diagnostics for abandoned slot experiments
 /analysis/
 /slot-dependency-validation.json
+
+# New download/cache regression tests
+!/test/
+/test/*
+!/test/test_skin_cache.py
+!/test/test_download_gate.py
+
+!/test/test_native_variants.py
+
+!/test/test_chroma_art.py

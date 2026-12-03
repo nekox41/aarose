@@ -302,12 +302,17 @@ class TrayManager:
             log.error(f"Failed to open logs folder: {e}")
             self._notify_diagnostics("Could not open the logs folder. Check folder permissions.")
 
+    def _on_download_settings(self, *args):
+        from utils.integration.download_settings import open_download_settings
+        open_download_settings()
+
     def _create_menu(self) -> pystray.Menu:
         """Create the context menu for the tray icon"""
         return pystray.Menu(
             pystray.MenuItem(f"aarose v{APP_VERSION} · aameow", None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Open Mods Folder", self._on_open_mods),
+            pystray.MenuItem("下载、代理与缓存设置", self._on_download_settings),
             pystray.MenuItem(
                 lambda item: "Diagnosing aarose startup..." if self._diagnostics_lock.locked() else "Diagnose aarose startup",
                 self._on_diagnose_startup,

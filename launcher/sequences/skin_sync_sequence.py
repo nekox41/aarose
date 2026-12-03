@@ -45,9 +45,9 @@ class SkinSyncSequence:
         needs_full_download = not (have_skins and have_previews)
 
         if needs_full_download:
-            dialog.set_status("Downloading latest skins…")
+            dialog.set_status("Checking skin manifest and download connection…")
         else:
-            dialog.set_status("Checking for skin updates…")
+            dialog.set_status("Checking skin manifest and download connection…")
 
         dialog.set_marquee(False)
         dialog.reset_progress()
@@ -90,7 +90,7 @@ class SkinSyncSequence:
 
         if success:
             status_checker.mark_download_process_complete()
-            dialog.set_status("Skins ready.")
+            dialog.set_status("Shared data ready; skins download when selected.")
             dialog.set_progress(100)
             dialog.clear_transfer_text()
             dialog.pump_messages()

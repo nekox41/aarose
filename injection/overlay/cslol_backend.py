@@ -168,7 +168,7 @@ class CslolOverlayManager:
     def _start(self, folder, names, timeout, wanted, recover=False):
         key = self._fingerprint(folder, names)
         current = self._staged
-        if current and current.fingerprint == key and not current.ended.is_set():
+        if current and not recover and current.fingerprint == key and not current.ended.is_set():
             return current
         if current:
             self._staged = None
@@ -206,6 +206,11 @@ class CslolOverlayManager:
                             log.info("[CSLOL] Restarting game PID %s after a late skin selection", game.pid)
                     except (requests.RequestException, ValueError) as error:
                         log.warning("[CSLOL] Could not confirm match phase for restart: %s", error)
+            if recover:
+                from ..game.download_gate import gate
+                held = gate.take()
+                if held is not None:
+                    connection = held
             process = subprocess.Popen(
                 [str(self.tools_dir / "mod-tools.exe"), "runoverlay", str(overlay),
                  str(directory / "runoverlay.config"), f"--game:{self.game_dir}", "--opts:configless"],

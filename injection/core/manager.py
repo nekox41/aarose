@@ -566,6 +566,8 @@ class InjectionManager:
 
         try:
             self._injection_in_progress = True
+            from injection.game.download_gate import gate
+            gate.start(self.injector.game_dir)
             log.debug(f"[INJECT] Injection started - lock acquired for: {label}")
             # What the countdown staged is reused if it matches; nothing more is
             # staged (a staging of this very skin finishes)
@@ -622,8 +624,12 @@ class InjectionManager:
 
             return success
         finally:
-            self._injection_in_progress = False
-            self.injection_lock.release()
+            from injection.game.download_gate import gate
+            try:
+                gate.finish()
+            finally:
+                self._injection_in_progress = False
+                self.injection_lock.release()
             log.debug(f"[INJECT] Injection completed - lock released")
             
             # The injection took the countdown's session over: staging ends

@@ -57,6 +57,8 @@ class PhaseThread(threading.Thread):
 
     def run(self):
         """Main thread loop"""
+        from utils.download.chroma_art import start_chroma_art_sync
+        start_chroma_art_sync(self.state)
         while not self.state.stop:
             try:
                 self.lcu.refresh_if_needed()

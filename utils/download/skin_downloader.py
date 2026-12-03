@@ -263,19 +263,34 @@ def download_skins_on_startup(
         
         from utils.download.repo_downloader import cleanup_legacy_classic, download_skins_from_repo
         cleanup_legacy_classic()
-        log.info("Syncing the skin library...")
-        result = download_skins_from_repo(
-            target_dir,
-            force_update,
-            tray_manager,
-            progress_callback=progress_callback,
-        )
+        from utils.download.skin_cache import cache
+        log.info("Updating skin manifest and shared resources (archives are on demand)")
+        # Keep the launcher's native window pumping while network I/O runs.
+        import threading
+        complete = threading.Event()
+        results = []
+        def prepare():
+            try:
+                results.append(cache.initialize(tray_manager))
+            except Exception:
+                results.append(False)
+            finally:
+                complete.set()
+        threading.Thread(target=prepare, daemon=True, name="SkinStartupCheck").start()
+        while not complete.wait(.25):
+            if progress_callback:
+                progress_callback(0, "Checking skin manifest and download connection…")
+        result = bool(results and results[0])
+        if not result:
+            raise RuntimeError("Skin startup preparation failed")
         if injection_manager:
             injection_manager.initialize_when_ready()
         return result
         
     except Exception as e:
-        log.error(f"Failed to download skins: {e}")
+        log.error("Skin startup preparation failed; check download/proxy settings")
+        from utils.download.skin_cache import network_warning
+        network_warning(tray_manager, "GitHub 连接失败或超时。请从托盘“下载、代理与缓存设置”配置代理后重试。")
         if injection_manager:
             injection_manager.initialize_when_ready()
         return False

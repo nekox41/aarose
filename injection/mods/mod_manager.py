@@ -62,7 +62,11 @@ class ModManager:
         target.mkdir(parents=True, exist_ok=True)
 
         # Security: Use safe extraction to prevent path traversal attacks.
-        safe_extractall(zp, target)
+        try:
+            safe_extractall(zp, target)
+        finally:
+            from utils.download.skin_cache import cache
+            cache.release(zp)
 
         # Hide extracted files so they can't be easily browsed
         self._hide_directory(target)

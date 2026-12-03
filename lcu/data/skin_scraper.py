@@ -173,6 +173,30 @@ class LCUSkinScraper:
             if exact_match:
                 return (exact_match['skinId'], exact_match['skinName'], 1.0)
 
+        # CN's native right-hand variant selector reports "skin name variant".
+        # Game-data may omit the localized chroma name entirely. Resolve known
+        # labels exactly, or a single unnamed child; never guess among siblings.
+        normalized = " ".join(text.split())
+        variant_matches = []
+        variant_label = False
+        for skin in self.cache.skins:
+            parent = " ".join(str(skin.get('skinName') or '').split())
+            if not parent or not normalized.startswith(parent + " "):
+                continue
+            suffix = normalized[len(parent):].strip()
+            children = skin.get('chromaDetails') or []
+            variant_label = variant_label or bool(children)
+            for child in children:
+                child_name = " ".join(str(child.get('name') or '').split())
+                exact = child_name and normalized in (child_name, parent + " " + child_name)
+                unique_unnamed = len(children) == 1 and not child_name and bool(suffix)
+                if child.get('id') is not None and (exact or unique_unnamed):
+                    variant_matches.append((int(child['id']), text, 1.0))
+        if len({match[0] for match in variant_matches}) == 1:
+            return variant_matches[0]
+        if variant_matches or variant_label:
+            return None
+
         # Fuzzy matching with Levenshtein distance
         if not use_levenshtein:
             return None
