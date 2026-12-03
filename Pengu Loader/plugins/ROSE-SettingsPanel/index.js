@@ -6,9 +6,8 @@
  */
 (function initSettingsPanel() {
   const LOG_PREFIX = "[Rose-SettingsPanel]";
-  const DISCORD_INVITE_URL = "https://discord.com/invite/roseskins";
-  const KOFI_URL = "https://ko-fi.com/roseapp";
-  const GITHUB_URL = "https://github.com/Alban1911/Rose";
+
+  const GITHUB_URL = "https://github.com/nekox41/aarose";
 
   const PANEL_ID = "rose-settings-panel";
   const FLYOUT_ID = "rose-settings-flyout";
@@ -3140,23 +3139,42 @@
     });
     form.appendChild(saveButton);
 
+    // Download settings stay in the client; only proxy configuration is in tray.
+    const downloads = document.createElement("div");
+    downloads.style.cssText = "width:100%;margin:10px 0;padding:10px 0;border-top:1px solid #66552c;";
+    const downloadTitle = document.createElement("div");downloadTitle.textContent="皮肤下载与缓存";downloads.appendChild(downloadTitle);
+    for (const [id,label,type] of [["aarose-skin-directory","皮肤下载目录（修改后自动迁移皮肤和卡面）","text"],["aarose-cache-count","最多缓存皮肤数量（1–10000）","number"],["aarose-wait-seconds","单次下载等待上限（1–120 秒）","number"]]) {
+      const caption=document.createElement("label");caption.textContent=label;caption.style.cssText="display:block;margin-top:8px;";
+      const input=document.createElement("input");input.id=id;input.type=type;input.style.cssText="box-sizing:border-box;width:100%;padding:6px;color:#e5d3a4;background:#333;border:1px solid #786335;";
+      if(type==="number"){input.min="1";input.max=id.includes("count")?"10000":"120";}
+      downloads.appendChild(caption);downloads.appendChild(input);
+    }
+    const browse=document.createElement("lol-uikit-flat-button-secondary");browse.type="button";browse.textContent="选择文件夹";
+    browse.addEventListener("click",()=>bridge?.send({type:"download-folder-picker"}));downloads.appendChild(browse);
+    const usage=document.createElement("div");usage.id="aarose-library-usage";usage.textContent="正在读取已下载皮肤和占用空间…";usage.style.cssText="margin-top:8px;white-space:pre-line;";downloads.appendChild(usage);
+    const downloadStatus=document.createElement("div");downloadStatus.id="aarose-download-status";downloadStatus.style.cssText="margin-top:6px;color:#c8aa6e;white-space:pre-line;";downloads.appendChild(downloadStatus);
+    const apply=document.createElement("lol-uikit-flat-button-secondary");apply.type="button";apply.id="aarose-download-apply";apply.textContent="保存下载设置（更换目录时迁移）";
+    apply.addEventListener("click",()=>{
+      if(apply.disabled)return;
+      const directory=document.getElementById("aarose-skin-directory").value.trim();
+      const cacheCount=Number(document.getElementById("aarose-cache-count").value);
+      const waitSeconds=Number(document.getElementById("aarose-wait-seconds").value);
+      if(!directory||!Number.isInteger(cacheCount)||cacheCount<1||cacheCount>10000||!Number.isInteger(waitSeconds)||waitSeconds<1||waitSeconds>120){downloadStatus.textContent="请检查目录、缓存数量和等待时间。";return;}
+      apply.disabled=true;downloadStatus.textContent="正在保存；需要迁移时请勿退出…";
+      bridge?.send({type:"download-settings-save",directory,cacheCount,waitSeconds});
+    });downloads.appendChild(apply);
+    form.insertBefore(downloads,saveButton);
+    flyoutContent.style.maxHeight="80vh";flyoutContent.style.overflowY="auto";
+    setTimeout(()=>bridge?.send({type:"download-settings-request"}),100);
+    clearInterval(window.__aaroseDownloadStatsTimer);
+    window.__aaroseDownloadStatsTimer=setInterval(()=>{
+      if(usage.isConnected&&usage.getClientRects().length&&!apply.disabled)bridge?.send({type:"download-settings-request"});
+    },10000);
+
     // Links section
     const linksSection = document.createElement("div");
     linksSection.className = "settings-links";
-
-    const discordLink = document.createElement("a");
-    discordLink.className = "settings-link";
-    discordLink.href = DISCORD_INVITE_URL;
-    discordLink.target = "_blank";
-    discordLink.textContent = "Discord";
-    linksSection.appendChild(discordLink);
-
-    const kofiLink = document.createElement("a");
-    kofiLink.className = "settings-link";
-    kofiLink.href = KOFI_URL;
-    kofiLink.target = "_blank";
-    kofiLink.textContent = "Ko-Fi";
-    linksSection.appendChild(kofiLink);
+    linksSection.style.justifyContent="center";
 
     const githubLink = document.createElement("a");
     githubLink.className = "settings-link";
@@ -3368,6 +3386,27 @@
 
     // Initialize position
     updateSlider(parseInt(slider.value));
+  }
+
+  function handleDownloadSettings(payload) {
+    const button=document.getElementById("aarose-download-apply");
+    const status=document.getElementById("aarose-download-status");
+    if(button)button.disabled=!!payload.busy;
+    if(status){
+      if(payload.error)status.textContent=payload.error;
+      else if(payload.message)status.textContent=payload.message;
+      else if(payload.saved)status.textContent="下载设置已保存，目录迁移完成。";
+    }
+    if(!payload.success)return;
+    for(const [id,value] of [["aarose-skin-directory",payload.directory],["aarose-cache-count",payload.cacheCount],["aarose-wait-seconds",payload.waitSeconds]]){
+      const input=document.getElementById(id);
+      if(input&&document.activeElement!==input&&!input.dataset.edited)input.value=value;
+      if(input&&!input.dataset.bound){input.dataset.bound="1";input.addEventListener("input",()=>input.dataset.edited="1");}
+      if(input&&payload.saved){input.value=value;delete input.dataset.edited;}
+    }
+    const usage=document.getElementById("aarose-library-usage");
+    const size=n=>(Number(n||0)/1024/1024).toFixed(1)+" MB";
+    if(usage)usage.textContent=`已下载皮肤：${payload.skinCount} 个 · ${size(payload.skinBytes)}\n卡面缓存：${payload.cardCount} 张 · ${size(payload.cardBytes)}\n合计占用：${size(payload.totalBytes??(payload.skinBytes+payload.cardBytes))}`;
   }
 
   function updateSettingsForm() {
@@ -5313,7 +5352,7 @@
     if (errors.length === 0) {
       body.innerHTML = `
         <div style="opacity:0.85; margin-bottom:8px;">${escapeHtml(t("No recent errors."))}</div>
-        <div style="opacity:0.75;">${escapeHtml(t("If something feels off, open the logs folder and share the latest log in a discord ticket."))}</div>
+        <div style="opacity:0.75;">${escapeHtml(t("如有问题，请打开日志文件夹，将最新日志附在本项目 GitHub Issue 中。"))}</div>
       `.trim();
     } else {
       const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -5860,6 +5899,8 @@
       injectCSS();
 
       // Subscribe to all message types
+      bridge.subscribe("download-settings-data", handleDownloadSettings);
+      bridge.subscribe("download-folder-selected",payload=>{const input=document.getElementById("aarose-skin-directory");if(input&&payload.directory){input.value=payload.directory;input.dataset.edited="1";}});
       bridge.subscribe("settings-data", handleSettingsData);
       bridge.subscribe("settings-saved", handleSettingsSaved);
       bridge.subscribe("diagnostics-data", handleDiagnosticsData);

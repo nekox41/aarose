@@ -11,36 +11,30 @@ def open_download_settings(*_):
         from tkinter import ttk, messagebox
         from utils.download.skin_cache import cache
         try:
-            root=tk.Tk();root.title('aarose 下载与缓存');root.resizable(False,False)
+            root=tk.Tk();root.title('aarose 代理设置');root.resizable(False,False)
             frame=ttk.Frame(root,padding=16);frame.grid()
-            mode=tk.StringVar(value=get_config_option('Downloads','proxy_mode','system'))
+            modes={'系统代理':'system','直连（不使用代理）':'direct','自定义代理':'custom'}
+            current=get_config_option('Downloads','proxy_mode','system')
+            mode=tk.StringVar(value=next((label for label,key in modes.items() if key==current),'系统代理'))
             url=tk.StringVar(value=get_config_option('Downloads','proxy_url',''))
-            seconds=tk.StringVar(value=get_config_option('Downloads','wait_seconds','15'))
-            count=tk.StringVar(value=get_config_option('Downloads','cache_count','100'))
-            ttk.Label(frame,text='代理模式：system 系统代理 / direct 直连 / custom 自定义').grid(row=0,columnspan=2,sticky='w')
-            ttk.Combobox(frame,textvariable=mode,values=['system','direct','custom'],state='readonly').grid(row=1,columnspan=2,sticky='ew')
+            ttk.Label(frame,text='代理模式：').grid(row=0,columnspan=2,sticky='w')
+            ttk.Combobox(frame,textvariable=mode,values=list(modes),state='readonly').grid(row=1,columnspan=2,sticky='ew')
             ttk.Label(frame,text='代理地址（HTTP / SOCKS5）：').grid(row=2,column=0,sticky='w')
             ttk.Entry(frame,textvariable=url,width=42,show='*').grid(row=2,column=1)
-            ttk.Label(frame,text='下载等待上限（1–120 秒）：').grid(row=3,column=0,sticky='w')
-            ttk.Entry(frame,textvariable=seconds).grid(row=3,column=1)
-            ttk.Label(frame,text='皮肤缓存上限（1–10000 个）：').grid(row=4,column=0,sticky='w')
-            ttk.Entry(frame,textvariable=count).grid(row=4,column=1)
-            status=tk.StringVar(value='默认 15 秒 / 100 个。测速仅估算，不能保证下一次下载耗时。')
+            status=tk.StringVar(value='下载目录、缓存数量和等待时间请在客户端 aarose 设置中修改。')
             ttk.Label(frame,textvariable=status,wraplength=520).grid(row=5,columnspan=2,sticky='w',pady=10)
             def save():
                 try:
-                    wait=int(seconds.get());limit=int(count.get())
-                    if not 1<=wait<=120 or not 1<=limit<=10000: raise ValueError()
-                    if mode.get()=='custom':
+                    if modes[mode.get()]=='custom':
                         from urllib.parse import urlsplit
                         value=urlsplit(url.get())
                         if value.scheme not in ('http','https','socks5','socks5h') or not value.hostname:raise ValueError()
-                    for key,value in [('proxy_mode',mode.get()),('proxy_url',url.get().strip()),('wait_seconds',str(wait)),('cache_count',str(limit))]:
+                    for key,value in [('proxy_mode',modes[mode.get()]),('proxy_url',url.get().strip())]:
                         set_config_option('Downloads',key,value)
                     status.set('已保存；新的下载请求立即使用新设置。')
                     return True
                 except ValueError:
-                    messagebox.showerror('设置无效','请检查代理地址、等待秒数和缓存数量。',parent=root)
+                    messagebox.showerror('设置无效','请检查代理地址，示例：http://127.0.0.1:7890',parent=root)
                     return False
             def test():
                 if not save():return

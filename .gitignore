@@ -157,3 +157,7 @@ relay-worker/.wrangler/
 !/test/test_native_variants.py
 
 !/test/test_chroma_art.py
+
+!/test/test_loading_art.py
+
+!/test/test_library_settings.py

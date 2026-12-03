@@ -37,6 +37,8 @@ class ZipResolver:
     """Resolves skin and chroma ZIP files from various naming conventions"""
     
     def __init__(self, zips_dir: Path):
+        from utils.core.paths import get_skins_dir
+        self.managed = Path(zips_dir).resolve() == get_skins_dir().resolve()
         self.zips_dir = zips_dir
         self.zips_dir.mkdir(parents=True, exist_ok=True)
     
@@ -51,6 +53,8 @@ class ZipResolver:
         """
         from utils.core.paths import get_skins_dir
         import re
+        if self.managed:
+            self.zips_dir = get_skins_dir()
         match = re.fullmatch(r'(?:skin_|chroma_)?([0-9]+)', str(chroma_id or zip_arg))
         if match and self.zips_dir.resolve() == get_skins_dir().resolve():
             from utils.download.skin_cache import cache

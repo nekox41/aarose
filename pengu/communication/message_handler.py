@@ -66,6 +66,7 @@ def _is_safe_relative_path(path_value: str) -> bool:
 # in order on one worker thread, so the bridge keeps answering every plugin
 # meanwhile (Manage Mods stayed on "Loading champions..." during an import)
 BACKGROUND_MESSAGE_TYPES = frozenset({
+    "download-settings-request", "download-settings-save", "download-folder-picker",
     "add-custom-mods-category-selected",
     "add-custom-mods-champion-selected",
     "add-custom-mods-skin-selected",
@@ -313,6 +314,8 @@ class MessageHandler:
             self._handle_chroma_selection(payload)
         elif payload_type == "dice-button-click":
             self._handle_dice_button_click(payload)
+        elif payload_type in ("download-settings-request", "download-settings-save", "download-folder-picker"):
+            self._handle_download_settings(payload)
         elif payload_type == "settings-request":
             self._handle_settings_request(payload)
         elif payload_type == "path-validate":
@@ -571,6 +574,28 @@ class MessageHandler:
         except Exception as e:
             log.error(f"[SkinMonitor] Failed to handle dice button click: {e}")
     
+    def _handle_download_settings(self, payload):
+        from utils.download.library_settings import snapshot, apply_settings
+        kind=payload.get('type')
+        if kind=='download-folder-picker':
+            import tkinter as tk
+            from tkinter import filedialog
+            root=tk.Tk();root.withdraw()
+            try:
+                root.attributes('-topmost',True)
+                selected=filedialog.askdirectory(parent=root,title='选择专用皮肤下载目录（目标文件夹必须为空）')
+                self._send_response(json.dumps({'type':'download-folder-selected','directory':selected or ''}))
+            finally:root.destroy()
+            return
+        try:
+            if kind=='download-settings-save':
+                self._send_response(json.dumps({'type':'download-settings-data','busy':True,'message':'正在校验并迁移文件，请勿退出程序…'}))
+                result=apply_settings(payload,self.shared_state)
+            else:result=snapshot()
+            self._send_response(json.dumps({'type':'download-settings-data','success':True,'saved':kind=='download-settings-save',**result}))
+        except Exception as error:
+            self._send_response(json.dumps({'type':'download-settings-data','success':False,'error':str(error)}))
+
     def _handle_settings_request(self, payload: dict) -> None:
         """Handle settings request"""
         try:

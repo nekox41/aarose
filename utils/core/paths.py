@@ -213,7 +213,10 @@ def get_skins_dir() -> Path:
     Get the skins directory path.
     Creates the directory if it doesn't exist.
     """
-    skins_dir = get_user_data_dir() / "skins"
+    from config import get_config_option
+    configured = get_config_option("Downloads", "skin_directory", "") or ""
+    candidate = Path(configured) if configured else None
+    skins_dir = candidate if candidate and candidate.is_absolute() and (candidate / ".aarose-skin-library").is_file() else get_user_data_dir() / "skins"
     skins_dir.mkdir(parents=True, exist_ok=True)
     return skins_dir
 
@@ -362,3 +365,11 @@ def get_detected_user_info() -> Tuple[str, str, bool]:
         return current_username, desktop_username, is_mismatch
 
     return current_username, current_username, False
+
+
+def get_chroma_art_dir() -> Path:
+    from config import get_config_option
+    configured=get_config_option('Downloads','card_directory','') or ''
+    candidate=Path(configured) if configured else None
+    if candidate and candidate.is_absolute() and (candidate.parent/'.aarose-skin-library').is_file():return candidate
+    return get_user_data_dir()/'chroma_art'

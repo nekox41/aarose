@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from PIL import Image
 from utils.core.atomic_file import write_text_atomic, atomic_write
-from utils.core.paths import get_user_data_dir
+from utils.core.paths import get_user_data_dir,get_chroma_art_dir
 from utils.core.logging import get_logger
 from utils.download.skin_cache import network_session
 
@@ -36,11 +36,12 @@ def card_urls(skin):
 
 class ChromaArtSync:
     def __init__(self,root=None,state=None,session_factory=network_session,workers=2):
-        self.root=Path(root) if root else get_user_data_dir()/'chroma_art'
+        self.root=Path(root) if root else get_chroma_art_dir()
         self.index_path=self.root/'index.json'
         self.state=state
         self.session_factory=session_factory
         self.workers=max(1,min(8,workers))
+        self.disk_lock=threading.RLock()
         self.lock=threading.RLock()
         self.local=threading.local()
         self.last_save=0
@@ -202,7 +203,15 @@ class ChromaArtSync:
             self.save(force=True)
         return self.index
 
-_start_lock=threading.Lock()
+_start_lock=threading.RLock()
+_active_sync=None
+
+def shared_art_sync():
+    global _active_sync
+    with _start_lock:
+        if _active_sync is None:_active_sync=ChromaArtSync()
+        return _active_sync
+
 _thread=None
 
 def start_chroma_art_sync(state):
@@ -212,7 +221,9 @@ def start_chroma_art_sync(state):
         def work():
             try:
                 from utils.download.chroma_art_mirror import sync_github
-                sync_github(ChromaArtSync(state=state))
+                sync=shared_art_sync()
+                sync.state=state
+                sync_github(sync)
             except InterruptedError:log.info('[CHROMA-ART] Stopped; will resume on next startup')
             except Exception:log.warning('[CHROMA-ART] Catalog unavailable; will retry next startup')
         _thread=threading.Thread(target=work,daemon=True,name='ChromaArtStartup')
@@ -221,7 +232,7 @@ def start_chroma_art_sync(state):
 
 def cached_chroma_card(skin_id):
     """Return a verified independent loading image, never a preview/parent fallback."""
-    sync=ChromaArtSync()
+    sync=shared_art_sync()
     row=sync.index['cards'].get(str(skin_id),{})
     if row.get('status')!='available' or row.get('reference_only') or not sync.valid_cached(row):return None
     return sync.root/'images'/(row['sha256']+row.get('extension','.jpg'))

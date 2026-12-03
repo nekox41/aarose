@@ -199,6 +199,14 @@ class SkinInjector:
         mod_manager = self.mod_manager if Path(target_dir) == self.mods_dir else ModManager(Path(target_dir))
         mod_folder = mod_manager.extract_zip_to_mod(zp)
         mod_names = [mod_folder.name]
+        if not classic:
+            from ..loadingname.loading_art import build as build_loading_art
+            try:
+                selected_id = int(chroma_id or parse_skin_id(skin_name, champion_id))
+                build_loading_art(self.game_dir, mod_folder, selected_id, parent_skin_id(zp, selected_id))
+            except (OSError, ValueError, RuntimeError) as error:
+                log.warning("[LOADART] Could not prepare chroma card: %s", error)
+
 
         # An injected skin runs as the champion's default one, so the loading screen prints the champion's name. This
         # adds a mod that puts the skin's name there instead, built from the player's own game files (their language,

@@ -311,17 +311,17 @@ class TrayManager:
         return pystray.Menu(
             pystray.MenuItem(f"aarose v{APP_VERSION} · aameow", None, enabled=False),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Open Mods Folder", self._on_open_mods),
-            pystray.MenuItem("下载、代理与缓存设置", self._on_download_settings),
+            pystray.MenuItem("打开模组文件夹", self._on_open_mods),
+            pystray.MenuItem("代理设置", self._on_download_settings),
             pystray.MenuItem(
-                lambda item: "Diagnosing aarose startup..." if self._diagnostics_lock.locked() else "Diagnose aarose startup",
+                lambda item: "正在收集启动诊断…" if self._diagnostics_lock.locked() else "启动故障诊断",
                 self._on_diagnose_startup,
                 enabled=lambda item: not self._diagnostics_lock.locked(),
             ),
-            pystray.MenuItem("Open Logs folder", self._on_open_logs),
+            pystray.MenuItem("打开日志文件夹", self._on_open_logs),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Restart", self._on_restart),
-            pystray.MenuItem("Quit", self._on_quit),
+            pystray.MenuItem("重启程序", self._on_restart),
+            pystray.MenuItem("退出程序", self._on_quit),
         )
     
     def _run_tray(self):
