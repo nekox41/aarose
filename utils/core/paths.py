@@ -372,4 +372,4 @@ def get_chroma_art_dir() -> Path:
     configured=get_config_option('Downloads','card_directory','') or ''
     candidate=Path(configured) if configured else None
     if candidate and candidate.is_absolute() and (candidate.parent/'.aarose-skin-library').is_file():return candidate
-    return get_user_data_dir()/'chroma_art'
+    return get_skins_dir()/'.chroma_art'

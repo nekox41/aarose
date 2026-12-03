@@ -19,4 +19,9 @@ if not getattr(sys, 'frozen', False):
 from main import main
 
 if __name__ == "__main__":
-        main()
+        if "--prefetch-chroma-art" in sys.argv:
+            from utils.download.chroma_art import run_background_sync
+            try:run_background_sync()
+            except Exception:pass  # Silent installer task; normal startup retries.
+        else:
+            main()

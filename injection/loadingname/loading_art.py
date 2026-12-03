@@ -28,7 +28,7 @@ def build(game_dir,mod_folder,skin_id,parent_id):
     if not skin_id or skin_id==parent_id:return 0
     image_path=cached_chroma_card(skin_id)
     if not image_path:
-        from utils.download.chroma_art_mirror import ensure_cached_card
+        from utils.download.chroma_art import ensure_cached_card
         image_path=ensure_cached_card(skin_id)
     if not image_path:
         log.warning("[LOADART] No verified independent card for chroma %s",skin_id)

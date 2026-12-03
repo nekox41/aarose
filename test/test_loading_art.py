@@ -28,7 +28,7 @@ class LoadingArtTests(unittest.TestCase):
             cached.assert_not_called()
 
     def test_missing_card_does_not_modify_skin_mod(self):
-        with tempfile.TemporaryDirectory() as folder,patch('injection.loadingname.loading_art.cached_chroma_card',return_value=None),patch('utils.download.chroma_art_mirror.ensure_cached_card',return_value=None):
+        with tempfile.TemporaryDirectory() as folder,patch('injection.loadingname.loading_art.cached_chroma_card',return_value=None),patch('utils.download.chroma_art.ensure_cached_card',return_value=None):
             p=Path(folder)/'original.bin';p.write_bytes(b'preserve-model-audio')
             self.assertEqual(build(None,folder,103053,103002),0)
             self.assertEqual(p.read_bytes(),b'preserve-model-audio')

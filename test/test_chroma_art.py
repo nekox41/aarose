@@ -3,7 +3,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, Mock
+from unittest.mock import MagicMock, Mock, patch
 from PIL import Image
 from utils.download.chroma_art import ChromaArtSync,card_urls,CARDS
 
@@ -64,18 +64,50 @@ class ChromaArtTests(unittest.TestCase):
         self.assertEqual(result['catalog_heroes'],2)
         self.assertEqual({call.args[0] for call in self.sync.hero.call_args_list},{'103','67'})
 
-    def test_mirror_manifest_rejects_path_traversal(self):
-        from utils.download.chroma_art_mirror import validate_manifest
-        row={'hero_id':'103','parent_skin_id':'103002','skin_id':'103053','extension':'.jpg','sha256':'a'*64,'bytes':100,'path':'Skin/../secret.jpg'}
-        with self.assertRaises(ValueError):validate_manifest({'schema':1,'count':1,'files':[row]})
 
-    def test_mirror_reuses_verified_local_card(self):
-        from utils.download.chroma_art_mirror import sync_github
+    def test_official_hub_fallback(self):
+        self.session.get.side_effect=[self.response(b'missing',404),self.response(self.image())]
+        row=self.sync.download(self.skin)
+        self.assertEqual(row['status'],'available')
+        self.assertIn('game.gtimg.cn/images/lol/act/a20230715chromahub/skin/site5-',row['url'])
+
+    def test_catalog_refresh_updates_existing_instance(self):
         self.session.get.return_value=self.response(self.image())
-        cached=self.sync.download(self.skin)
-        row=dict(cached,path='Skin/103/103002/103053.jpg')
-        self.sync.json=Mock(return_value={'schema':1,'count':1,'files':[row]})
-        self.session.reset_mock()
-        result=sync_github(self.sync)
-        self.assertTrue(result['mirror_complete'])
-        self.session.get.assert_not_called()
+        old=self.sync.download(self.skin)
+        data=io.BytesIO();Image.new('RGB',(308,560),'red').save(data,format='JPEG')
+        self.session.get.return_value=self.response(data.getvalue())
+        new=self.sync.download(self.skin,refresh=True)
+        self.assertNotEqual(old['sha256'],new['sha256'])
+
+    def test_refresh_failure_keeps_verified_old_card(self):
+        self.session.get.return_value=self.response(self.image())
+        old=self.sync.download(self.skin)
+        self.session.get.side_effect=OSError('offline')
+        new=self.sync.download(self.skin,refresh=True)
+        self.assertEqual(new['sha256'],old['sha256'])
+        self.assertTrue(new['refresh_failed'])
+
+    def test_parent_comparison_also_applies_to_cached_card(self):
+        self.session.get.return_value=self.response(self.image())
+        old=self.sync.download(self.skin)
+        self.assertEqual(self.sync.download(self.skin,{'sha256':old['sha256']})['status'],'shares_parent')
+
+    def test_legacy_cache_is_verified_and_adopted(self):
+        import json
+        from utils.download.chroma_art_storage import adopt_legacy
+        base=Path(self.temp.name);old=base/'chroma_art';target=base/'skins/.chroma_art'
+        old.mkdir();(old/'images').mkdir()
+        data=self.image();sha=hashlib.sha256(data).hexdigest()
+        source=old/'images'/(sha+'.jpg');source.write_bytes(data)
+        (old/'index.json').write_text(json.dumps({'schema':1,'heroes':{},'cards':{'103053':{'sha256':sha,'extension':'.jpg','status':'available'}}}))
+        with patch('utils.download.chroma_art_storage.get_user_data_dir',return_value=base):adopt_legacy(target)
+        self.assertEqual((target/'images'/(sha+'.jpg')).read_bytes(),data)
+        self.assertFalse(source.exists())
+
+    def test_process_guard_excludes_second_writer(self):
+        from utils.download.chroma_art_storage import art_process_guard
+        with patch('utils.download.chroma_art_storage.get_user_data_dir',return_value=Path(self.temp.name)):
+            with art_process_guard() as first:
+                self.assertTrue(first)
+                with art_process_guard() as second:self.assertFalse(second)
+            with art_process_guard() as released:self.assertTrue(released)

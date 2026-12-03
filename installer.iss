@@ -2,8 +2,8 @@
 ; This creates a proper Windows installer that registers the app
 
 #define MyAppName "aarose"
-#define MyAppVersion "1.7.0"
-#define MyAppVersionInfo "1.7.0.0"
+#define MyAppVersion "1.7.1"
+#define MyAppVersionInfo "1.7.1.0"
 #define MyAppPublisher "aameow"
 #define MyAppURL "https://github.com/Alban1911/Rose"
 #define MyAppExeName "aarose.exe"
@@ -62,6 +62,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: quicklaunchicon; IconFilename: "{app}\icon.ico"
 
 [Run]
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--prefetch-chroma-art"; Flags: nowait runhidden
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}} (as Administrator)"; Flags: nowait postinstall skipifsilent shellexec; Verb: runas
 
 [UninstallRun]

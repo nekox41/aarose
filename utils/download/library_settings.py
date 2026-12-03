@@ -43,6 +43,14 @@ def snapshot():
 
 
 def migrate(destination,state=None):
+    if str(destination).strip() and Path(destination).is_absolute() and Path(destination).resolve()==get_skins_dir().resolve():return
+    from utils.download.chroma_art_storage import art_process_guard
+    with art_process_guard() as acquired:
+        if not acquired:raise ValueError("卡面正在后台下载，请稍后迁移目录。")
+        return _migrate(destination,state)
+
+
+def _migrate(destination,state=None):
     raw=str(destination).strip()
     if raw.startswith(('\\\\','//')):raise ValueError('请选择本机绝对路径，不支持网络共享目录。')
     target=Path(raw)
