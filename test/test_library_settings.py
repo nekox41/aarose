@@ -25,7 +25,7 @@ class LibrarySettingsTests(unittest.TestCase):
         self.assertEqual((self.target/'.chroma_art/a.jpg').read_bytes(),b'card')
         self.assertFalse((self.old/'a.zip').exists());self.assertFalse((self.cards/'a.jpg').exists())
         self.assertEqual(lib.snapshot()['skinCount'],1);self.assertEqual(lib.snapshot()['cardCount'],1)
-        self.assertEqual(self.art.root,self.target/'.chroma_art')
+        self.assertEqual(self.art.root.resolve(),(self.target/'.chroma_art').resolve())
     def test_copy_failure_retains_sources(self):
         with patch.object(lib.shutil,'copy2',side_effect=OSError('disk failed')):
             with self.assertRaises(OSError):lib.migrate(str(self.target))
