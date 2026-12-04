@@ -674,6 +674,12 @@ def run_league_unlock(args: Optional[argparse.Namespace] = None,
 
     # Initialize system tray manager immediately to hide console
     tray_manager = initialize_tray_manager(args)
+    # Show proxy setup after the tray exists; it never blocks core startup.
+    if not getattr(args,'dev',False) and get_config_option('Downloads','proxy_setup_shown','')!='1':
+        from utils.integration.download_settings import open_download_settings
+        open_download_settings()
+        set_config_option('Downloads','proxy_setup_shown','1')
+
     
     # Initialize app status manager
     app_status = AppStatus(tray_manager)

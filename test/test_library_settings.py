@@ -19,6 +19,7 @@ class LibrarySettingsTests(unittest.TestCase):
         self.stack=ExitStack();self.addCleanup(self.stack.close)
         for name,value in {'cache':self.cache,'get_skins_dir':lambda:Path(self.config.get('skin_directory',self.old)),'get_chroma_art_dir':lambda:Path(self.config.get('card_directory',self.cards)), 'get_config_option':lambda section,key,default='':self.config.get(key,default),'set_config_option':lambda section,key,value:self.config.__setitem__(key,value),'get_config_float':lambda section,key,default:self.config.get(key,default)}.items():self.stack.enter_context(patch.object(lib,name,value))
         self.stack.enter_context(patch('utils.download.chroma_art.shared_art_sync',return_value=self.art))
+        self.stack.enter_context(patch('utils.download.chroma_art_storage.get_user_data_dir',return_value=self.root))
     def test_migrate_skins_and_cards(self):
         lib.migrate(str(self.target))
         self.assertEqual((self.target/'a.zip').read_bytes(),b'skin')

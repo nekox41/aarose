@@ -220,8 +220,8 @@ def _run_launcher_dialog(dev_mode: bool, test_download_fail: bool) -> None:
                 skin_sequence = SkinSyncSequence()
                 skin_sequence.perform_skin_sync(dialog, test_fail=test_download_fail)
 
-                dialog.set_detail("All checks complete.")
-                dialog.set_status("Launching aarose…")
+                dialog.set_detail("基础数据已就绪。")
+                dialog.set_status("正在启动 aarose…")
                 dialog.set_progress(100)
                 dialog.pump_messages()
                 time.sleep(0.4)

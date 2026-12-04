@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Optional, Dict, Callable
 from utils.core.logging import get_logger, get_named_logger, log_success
 from config import APP_USER_AGENT, get_config_file_path
+from utils.core.atomic_file import atomic_write
+from utils.download.skin_cache import network_session
 
 log = get_logger()
 updater_log = get_named_logger("updater", prefix="log_updater")
@@ -90,7 +92,7 @@ def check_for_updates(target_exists: bool = True) -> bool:
     Returns:
         True if updates are available, False otherwise
     """
-    session = requests.Session()
+    session = network_session()
     session.headers.update({'User-Agent': APP_USER_AGENT})
 
     remote = remote_etags(session)
@@ -246,7 +248,7 @@ def update_hash_files(status_callback: Optional[Callable[[str], None]] = None, d
     if status_callback:
         status_callback("Updating game hashes…")
     
-    session = requests.Session()
+    session = network_session()
     session.headers.update({'User-Agent': APP_USER_AGENT})
 
     # Download all hash files
@@ -307,7 +309,7 @@ def update_hash_files(status_callback: Optional[Callable[[str], None]] = None, d
         updater_log.info(f"Writing {TARGET_FILE}...")
         if status_callback:
             status_callback(f"Writing {TARGET_FILE}...")
-        with open(target_path, 'wb') as f:
+        with atomic_write(target_path, 'wb') as f:
             f.write(combined_content)
         size_mb = len(combined_content) / (1024 * 1024)
         log_success(log, f"Successfully created {TARGET_FILE} ({size_mb:.1f} MB)", "")

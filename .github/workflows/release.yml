@@ -31,7 +31,7 @@ jobs:
         run: python -m pip install -r requirements.txt
 
       - name: Run release regression tests
-        run: python -m unittest test.test_library_settings test.test_loading_art test.test_chroma_art test.test_native_variants test.test_skin_cache test.test_download_gate test.test_cslol_validation utils.tests.test_classic_library utils.tests.test_skin_sync threads.tests.test_custom_mod_monitor threads.tests.test_category_mod_historic
+        run: python -m unittest test.test_base_data test.test_library_settings test.test_loading_art test.test_chroma_art test.test_native_variants test.test_skin_cache test.test_download_gate test.test_cslol_validation utils.tests.test_classic_library utils.tests.test_skin_sync threads.tests.test_custom_mod_monitor threads.tests.test_category_mod_historic
 
       - name: Install Inno Setup 6.7.4
         shell: pwsh
@@ -52,6 +52,9 @@ jobs:
 
       - name: Test native upgrade cleanup in disposable directories
         run: python -m unittest test.test_installer_cleanup
+
+      - name: Prepare pinned bundled hashes and skin metadata
+        run: python scripts/prepare_base_data.py
 
       - name: Build aarose
         run: python -m PyInstaller --noconfirm Rose.spec

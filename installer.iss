@@ -2,12 +2,12 @@
 ; This creates a proper Windows installer that registers the app
 
 #define MyAppName "aarose"
-#define MyAppVersion "1.7.2"
-#define MyAppVersionInfo "1.7.2.0"
+#define MyAppVersion "1.7.3"
+#define MyAppVersionInfo "1.7.3.0"
 #define MyAppPublisher "aameow"
 #define MyAppURL "https://github.com/nekox41/aarose"
 #define MyAppExeName "aarose.exe"
-#define MyAppDescription "Effortless skin changer for League of Legends"
+#define MyAppDescription "aarose 国服皮肤工具"
 ; Must match config.SINGLE_INSTANCE_MUTEX_NAME (used by the app to enforce single-instance)
 #define MyAppMutex "Local\aaroseSingleInstance"
 
@@ -30,6 +30,7 @@ SetupIconFile=assets\icon.ico
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
+ShowLanguageDialog=no
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
@@ -43,7 +44,7 @@ VersionInfoProductName={#MyAppName}
 AppMutex={#MyAppMutex}
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "chinesesimp"; MessagesFile: "installer\ChineseSimplified.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -63,7 +64,7 @@ Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\{#MyAppName}"; Fil
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--prefetch-chroma-art"; Flags: nowait runhidden
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}} (as Administrator)"; Flags: nowait postinstall skipifsilent shellexec; Verb: runas
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}} （以管理员身份运行）"; Flags: nowait postinstall skipifsilent shellexec; Verb: runas
 
 [UninstallRun]
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN aarose /F"; Flags: runhidden
@@ -137,14 +138,14 @@ begin
   IntroText.Height := ScaleY(36);
   IntroText.AutoSize := False;
   IntroText.ShowAccelChar := False;
-  IntroText.Caption := 'Your settings, skin history and downloaded skins are kept unless you untick this.';
+  IntroText.Caption := '默认保留设置、皮肤历史和下载缓存；取消勾选可清理用户数据。';
 
   KeepUserDataBox := TNewCheckBox.Create(UninstallProgressForm);
   KeepUserDataBox.Parent := Page;
   KeepUserDataBox.Left := Left0;
   KeepUserDataBox.Top := Top0 + ScaleY(48);
   KeepUserDataBox.Width := Width0;
-  KeepUserDataBox.Caption := 'Keep my data in ' + _UserDataFolder();
+  KeepUserDataBox.Caption := '保留用户数据：' + _UserDataFolder();
   KeepUserDataBox.Checked := True;
 
   { The uninstaller form only has a Cancel button, on the right. Take its spot
@@ -155,7 +156,7 @@ begin
   UninstallButton.Height := UninstallProgressForm.CancelButton.Height;
   UninstallButton.Left := UninstallProgressForm.CancelButton.Left;
   UninstallButton.Top := UninstallProgressForm.CancelButton.Top;
-  UninstallButton.Caption := 'Uninstall';
+  UninstallButton.Caption := '卸载';
   UninstallButton.ModalResult := mrOK;
   UninstallButton.TabOrder := UninstallProgressForm.CancelButton.TabOrder;
 
@@ -164,9 +165,9 @@ begin
     SavedCancelLeft - UninstallButton.Width - ScaleX(10);
   UninstallProgressForm.CancelButton.TabOrder := UninstallButton.TabOrder + 1;
 
-  UninstallProgressForm.PageNameLabel.Caption := 'Uninstall {#MyAppName}';
+  UninstallProgressForm.PageNameLabel.Caption := '卸载 {#MyAppName}';
   UninstallProgressForm.PageDescriptionLabel.Caption :=
-    'Tick the data you want to keep, then continue.';
+    '选择是否保留用户数据，然后继续。';
   UninstallProgressForm.CancelButton.Enabled := True;
   UninstallProgressForm.CancelButton.ModalResult := mrCancel;
 
@@ -215,8 +216,8 @@ begin
   if RoseRunning and LeagueRunning then
   begin
     MsgBox(
-      '{#MyAppName} and League of Legends are both currently running.'#13#10 +
-      'Please close both applications and try uninstalling again.',
+      'aarose 和英雄联盟正在运行。'#13#10 +
+      '请先退出两个程序后重新卸载。',
       mbCriticalError,
       MB_OK
     );
@@ -227,8 +228,8 @@ begin
   if RoseRunning then
   begin
     MsgBox(
-      '{#MyAppName} is currently running.'#13#10 +
-      'Please close it completely (including the tray) and try uninstalling again.',
+      'aarose 正在运行。'#13#10 +
+      '请完全退出程序（包括托盘）后重新卸载。',
       mbCriticalError,
       MB_OK
     );
@@ -239,8 +240,8 @@ begin
   if LeagueRunning then
   begin
     MsgBox(
-      'League of Legends is currently running.'#13#10 +
-      'Please close League of Legends and try uninstalling again.',
+      '英雄联盟正在运行。'#13#10 +
+      '请先退出英雄联盟后重新卸载。',
       mbCriticalError,
       MB_OK
     );

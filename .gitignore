@@ -164,3 +164,11 @@ relay-worker/.wrangler/
 !/test/test_library_settings.py
 
 !/test/test_installer_cleanup.py
+
+!/installer/ChineseSimplified.isl
+/assets/base-data/bundle.json
+/assets/base-data/skin-manifest.json
+
+/assets/base-data/resources/
+
+!/test/test_base_data.py

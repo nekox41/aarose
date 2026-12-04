@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "hash_commit": "18bb034df0490086609a39ace031655cec708683",
+  "files": [
+    {
+      "name": "hashes.game.txt.0",
+      "size": 23082655,
+      "sha": "5f1658aeb5bf5ab68b26b26b864ad6d32bd84f25",
+      "url": "https://raw.githubusercontent.com/CommunityDragon/Data/18bb034df0490086609a39ace031655cec708683/hashes/lol/hashes.game.txt.0"
+    },
+    {
+      "name": "hashes.game.txt.1",
+      "size": 37823654,
+      "sha": "8f52b6b3b1253127e7f00c825426a81f2d4e5776",
+      "url": "https://raw.githubusercontent.com/CommunityDragon/Data/18bb034df0490086609a39ace031655cec708683/hashes/lol/hashes.game.txt.1"
+    },
+    {
+      "name": "hashes.game.txt.2",
+      "size": 21752950,
+      "sha": "9f5920b3109043047a3b8143247ef4a6186832ca",
+      "url": "https://raw.githubusercontent.com/CommunityDragon/Data/18bb034df0490086609a39ace031655cec708683/hashes/lol/hashes.game.txt.2"
+    },
+    {
+      "name": "hashes.game.txt.3",
+      "size": 35323239,
+      "sha": "658516b971fd782c9eda8a6da5fc2d2a687b4bbd",
+      "url": "https://raw.githubusercontent.com/CommunityDragon/Data/18bb034df0490086609a39ace031655cec708683/hashes/lol/hashes.game.txt.3"
+    },
+    {
+      "name": "hashes.game.txt.4",
+      "size": 19812159,
+      "sha": "26eb21ce5958ffaeab01bb03f4eb6b39e38466f1",
+      "url": "https://raw.githubusercontent.com/CommunityDragon/Data/18bb034df0490086609a39ace031655cec708683/hashes/lol/hashes.game.txt.4"
+    },
+    {
+      "name": "hashes.game.txt.5",
+      "size": 16634414,
+      "sha": "7327da660d6083a05d8cd9db7a5713b7b2b2e78d",
+      "url": "https://raw.githubusercontent.com/CommunityDragon/Data/18bb034df0490086609a39ace031655cec708683/hashes/lol/hashes.game.txt.5"
+    },
+    {
+      "name": "hashes.game.txt.6",
+      "size": 25725366,
+      "sha": "ee54d4c316fe6a02bdac5af1f7757b830db0b398",
+      "url": "https://raw.githubusercontent.com/CommunityDragon/Data/18bb034df0490086609a39ace031655cec708683/hashes/lol/hashes.game.txt.6"
+    },
+    {
+      "name": "hashes.game.txt.7",
+      "size": 26064149,
+      "sha": "1ba6bc00823c6fc097c36adfac98db8525f8fcd7",
+      "url": "https://raw.githubusercontent.com/CommunityDragon/Data/18bb034df0490086609a39ace031655cec708683/hashes/lol/hashes.game.txt.7"
+    },
+    {
+      "name": "hashes.game.txt.8",
+      "size": 27701436,
+      "sha": "632b48211eb016ac7211c0e0850f75a243933fa6",
+      "url": "https://raw.githubusercontent.com/CommunityDragon/Data/18bb034df0490086609a39ace031655cec708683/hashes/lol/hashes.game.txt.8"
+    },
+    {
+      "sha": "baa9e1bfd5932563b0b8719c63bc60761e2be26b",
+      "size": 991553,
+      "name": "skin-manifest.json",
+      "url": "https://raw.githubusercontent.com/Alban1911/LeagueSkins/647b134c592ab04008e4eb8b606900ea01b0da58/manifest.json"
+    }
+  ]
+}

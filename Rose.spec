@@ -40,9 +40,18 @@ for name, digest in TOOLS.items():
         raise RuntimeError(f"Missing or unexpected CSLOL binary: {source}")
     datas.append((str(source), 'injection/tools'))
 
+# A release must never silently omit the large, untracked hash snapshot.
+import json
 hashes = Path('injection/tools/hashes.game.txt')
-if hashes.is_file():
-    datas.append((str(hashes), 'injection/tools'))
+base_manifest = Path('assets/base-data/bundle.json')
+if not hashes.is_file() or not base_manifest.is_file():
+    raise RuntimeError('Run python scripts/prepare_base_data.py before packaging.')
+base = json.loads(base_manifest.read_text(encoding='utf-8'))
+if hashes.stat().st_size != base['hash_bytes'] or sha256(hashes.read_bytes()).hexdigest() != base['hash_sha256']:
+    raise RuntimeError('Bundled game hashes do not match the verified build snapshot.')
+if not Path('assets/base-data/skin-manifest.json').is_file():
+    raise RuntimeError('Bundled skin metadata is missing.')
+datas.append((str(hashes), 'injection/tools'))
 
 datas += [('LICENSE', '.'), ('CREDITS.txt', '.')]
 

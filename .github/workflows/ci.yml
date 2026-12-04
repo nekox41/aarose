@@ -76,7 +76,7 @@ jobs:
       # Keep those tests in the repository; gate this CN release on its own
       # backend, library-sync and injection regressions.
       - name: CN backend and library regression tests
-        run: python -m unittest test.test_library_settings test.test_loading_art test.test_chroma_art test.test_native_variants test.test_skin_cache test.test_download_gate test.test_cslol_validation utils.tests.test_classic_library utils.tests.test_skin_sync threads.tests.test_custom_mod_monitor threads.tests.test_category_mod_historic
+        run: python -m unittest test.test_base_data test.test_library_settings test.test_loading_art test.test_chroma_art test.test_native_variants test.test_skin_cache test.test_download_gate test.test_cslol_validation utils.tests.test_classic_library utils.tests.test_skin_sync threads.tests.test_custom_mod_monitor threads.tests.test_category_mod_historic
 
   dependency-review:
     name: Dependency review (PR)

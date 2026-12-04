@@ -90,12 +90,12 @@ def initialize_core_components(args, injection_threshold: Optional[float] = None
         # Don't initialize injection system yet - wait for WebSocket to be active
         # This will be called in main/__init__.py after WebSocket is ready
         
-        # Hash check is now handled by the launcher before the app starts
+        # Startup uses the verified bundled snapshot; optional updates run after proxy setup.
         # No need to check again here - launcher ensures hashes are ready
         if getattr(args, "dev", False):
             log.info("Skipping hashes.game.txt check (dev mode)")
         else:
-            log.debug("Hashes should already be ready (checked by launcher)")
+            log.debug("Using hashes bundled with the installer (no startup download)")
     except Exception as e:
         log.error("=" * 80)
         log.error("FATAL ERROR DURING INJECTION MANAGER INITIALIZATION")

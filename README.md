@@ -25,6 +25,12 @@
 
 选人、对局及下载过程中不能迁移目录。共享元数据和日志仍保存在用户数据目录。缓存数量针对 ZIP/fantome 皮肤包，臻彩卡面单独保存。
 
+## 基础数据与首次启动
+
+1.7.3 起安装包必须携带经过校验的哈希、皮肤目录及各语言基础元数据，构建阶段从固定提交获取；缺失或校验失败则终止构建。首次启动只读取随包数据，不再下载 hash 或自动进行皮肤测速。启动后可在代理窗口保存代理并测速；测速成功后才能点击“测速后更新基础数据（可选）”，更新请求使用相同代理。
+
+安装与卸载界面使用简体中文。构建基础数据的清单位于 `assets/base-data/sources.json`；大体积哈希进入安装包，不提交源码仓库。
+
 ## 代理与测速
 
 托盘的“代理设置”支持系统代理、直连和自定义 HTTP/SOCKS 代理，例如 `http://127.0.0.1:7890`。代理仅用于网络下载，不影响本机 LCU 通信。测速是当前网络下的估算，不能保证每个皮肤都在指定时间内完成。
@@ -43,6 +49,7 @@
 
 ```powershell
 python -m pip install -r requirements.txt
+python scripts/prepare_base_data.py
 python -m PyInstaller --noconfirm Rose.spec
 ISCC.exe installer.iss
 ```
