@@ -13,15 +13,15 @@ def open_download_settings(*_):
         try:
             root=tk.Tk();root.title('aarose 代理设置');root.resizable(False,False)
             frame=ttk.Frame(root,padding=16);frame.grid()
-            modes={'系统代理':'system','直连（不使用代理）':'direct','自定义代理':'custom'}
-            current=get_config_option('Downloads','proxy_mode','system')
-            mode=tk.StringVar(value=next((label for label,key in modes.items() if key==current),'系统代理'))
+            modes={'默认 GitHub 加速（不使用系统代理）':'accelerated','自定义代理（不使用加速节点）':'custom','直接连接 GitHub（不加速）':'direct'}
+            current=get_config_option('Downloads','proxy_mode','accelerated')
+            mode=tk.StringVar(value=next((label for label,key in modes.items() if key==current),'默认 GitHub 加速（不使用系统代理）'))
             url=tk.StringVar(value=get_config_option('Downloads','proxy_url',''))
             ttk.Label(frame,text='代理模式：').grid(row=0,columnspan=2,sticky='w')
             ttk.Combobox(frame,textvariable=mode,values=list(modes),state='readonly').grid(row=1,columnspan=2,sticky='ew')
             ttk.Label(frame,text='代理地址（HTTP / SOCKS5）：').grid(row=2,column=0,sticky='w')
             ttk.Entry(frame,textvariable=url,width=42,show='*').grid(row=2,column=1)
-            status=tk.StringVar(value='下载目录、缓存数量和等待时间请在客户端 aarose 设置中修改。')
+            status=tk.StringVar(value='默认通过 github.akams.cn 项目节点加速 GitHub，不读取系统代理；指定代理后直接通过代理下载。下载目录与缓存数量在客户端设置中修改。')
             ttk.Label(frame,textvariable=status,wraplength=520).grid(row=5,columnspan=2,sticky='w',pady=10)
             def save():
                 try:
@@ -41,12 +41,14 @@ def open_download_settings(*_):
                 button.configure(state='disabled');status.set('正在下载一个实际皮肤进行测试…')
                 from utils.download.network_setup import proxy_profile,mark_connection_tested
                 tested_profile=proxy_profile()
+                from utils.download.network_route import _pool
+                _pool.reset_failures()
                 results=[]
                 def work():
                     try:
                         cache.initialize(notify=False)
                         if cache.rate:mark_connection_tested(tested_profile)
-                        results.append('测试皮肤用时 %.2f 秒；中位大小皮肤预计 %.2f 秒。超过等待上限时建议启用代理（仅估算）。'%(cache.sample_seconds,cache.estimate_seconds) if cache.rate else '测速未通过。建议检查代理地址，或启用代理后重试。')
+                        results.append('当前下载线路测速：皮肤用时 %.2f 秒；中位大小皮肤预计 %.2f 秒。超过等待上限时建议指定代理（仅估算）。'%(cache.sample_seconds,cache.estimate_seconds) if cache.rate else '测速未通过。建议检查代理地址，或启用代理后重试。')
                     except Exception:
                         results.append('测速失败。请检查网络和代理设置。')
                 threading.Thread(target=work,daemon=True).start()

@@ -14,3 +14,7 @@ https://github.com/PenguLoader/PenguLoader
 Inno Setup 简体中文翻译：Zhenghan Yang (Kira)
 https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation
 翻译文件保留原作者信息。
+
+GitHub 下载加速节点目录：github.akams.cn / hubporg/ghproxy-next
+https://github.akams.cn/
+https://github.com/hubporg/ghproxy-next

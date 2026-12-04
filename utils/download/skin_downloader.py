@@ -29,7 +29,8 @@ class SkinDownloader:
         self.api_base = "https://api.github.com/repos/darkseal-org/lol-skins"
         # Use user data directory for skins to avoid permission issues
         self.target_dir = target_dir or get_skins_dir()
-        self.session = requests.Session()
+        from utils.download.network_route import create_network_session
+        self.session = create_network_session()
         self.session.headers.update({
             'User-Agent': APP_USER_AGENT,
             'Accept': 'application/vnd.github.v3+json'
@@ -290,7 +291,7 @@ def download_skins_on_startup(
     except Exception as e:
         log.error("Skin startup preparation failed; check download/proxy settings")
         from utils.download.skin_cache import network_warning
-        network_warning(tray_manager, "GitHub 连接失败或超时。请从托盘“下载、代理与缓存设置”配置代理后重试。")
+        network_warning(tray_manager, "GitHub 连接失败或超时。请从托盘“代理设置”配置代理后重试。")
         if injection_manager:
             injection_manager.initialize_when_ready()
         return False

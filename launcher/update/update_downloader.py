@@ -11,6 +11,7 @@ from typing import Callable, Optional
 
 import requests
 
+from utils.download.network_route import create_network_session
 from utils.core.logging import get_named_logger
 
 updater_log = get_named_logger("updater", prefix="log_updater")
@@ -39,7 +40,7 @@ class UpdateDownloader:
         """
         part = target.with_name(target.name + ".part")
         try:
-            with requests.get(url, stream=True, timeout=timeout) as r:
+            with create_network_session() as session, session.get(url, stream=True, timeout=timeout) as r:
                 r.raise_for_status()
                 expected = expected_size
                 length = r.headers.get("Content-Length", "")

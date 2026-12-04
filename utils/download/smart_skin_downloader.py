@@ -29,7 +29,8 @@ class SmartSkinDownloader:
         self.repo_url = repo_url
         self.api_base = "https://api.github.com/repos/darkseal-org/lol-skins"
         self.target_dir = target_dir or Path("skins")
-        self.session = requests.Session()
+        from utils.download.network_route import create_network_session
+        self.session = create_network_session()
         self.session.headers.update({
             'User-Agent': APP_USER_AGENT,
             'Accept': 'application/vnd.github.v3+json'

@@ -11,6 +11,7 @@ from urllib.parse import quote, unquote
 
 import requests
 
+from utils.download.network_route import create_network_session
 from config import APP_USER_AGENT
 from utils.core.logging import get_logger
 from utils.download import github_rate_limit
@@ -31,6 +32,7 @@ class GitHubClient:
     
     def __init__(self, timeout: int = 20):
         self.timeout = timeout
+        self.session=create_network_session()
     
     def get_latest_release(self) -> Optional[dict]:
         """Get the latest release information from GitHub
@@ -45,7 +47,7 @@ class GitHubClient:
         if release is not None:
             return release
         try:
-            response = github_rate_limit.api_get(GITHUB_RELEASE_API, timeout=self.timeout)
+            response = github_rate_limit.api_get(GITHUB_RELEASE_API, session=self.session, timeout=self.timeout)
             if response is None:
                 return None
             response.raise_for_status()
@@ -59,7 +61,7 @@ class GitHubClient:
         from github.com's redirect, or None."""
         headers = {"User-Agent": APP_USER_AGENT}
         try:
-            response = requests.get(RELEASES_LATEST_URL, allow_redirects=False, timeout=self.timeout, headers=headers)
+            response = self.session.get(RELEASES_LATEST_URL, allow_redirects=False, timeout=self.timeout, headers=headers)
             location = response.headers.get("Location", "")
             if response.status_code not in (301, 302, 303, 307, 308) or "/releases/tag/" not in location:
                 log.info("Latest release redirect unavailable (HTTP %s)", response.status_code)
@@ -70,7 +72,7 @@ class GitHubClient:
             name = UPDATE_PACKAGE_NAME.format(version=tag)
             url = RELEASE_DOWNLOAD_URL.format(tag=quote(tag), name=quote(name))
             # The package must exist under that name; its size drives the progress bar
-            head = requests.head(url, allow_redirects=True, timeout=self.timeout, headers=headers)
+            head = self.session.head(url, allow_redirects=True, timeout=self.timeout, headers=headers)
             if head.status_code != 200:
                 log.info("Release %s has no %s (HTTP %s)", tag, name, head.status_code)
                 return None

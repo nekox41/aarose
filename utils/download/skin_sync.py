@@ -150,7 +150,8 @@ class SkinSync:
     def _session(self) -> requests.Session:
         session = getattr(self._local, "session", None)
         if session is None:
-            session = requests.Session()
+            from utils.download.network_route import create_network_session
+            session = create_network_session()
             session.headers.update({"User-Agent": APP_USER_AGENT})
             self._local.session = session
         return session

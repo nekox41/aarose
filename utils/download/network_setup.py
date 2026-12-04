@@ -4,7 +4,7 @@ import json
 from config import get_config_option,set_config_option
 
 def proxy_profile():
-    values=[get_config_option('Downloads',key,default) or default for key,default in [('proxy_mode','system'),('proxy_url','')]]
+    values=[get_config_option('Downloads',key,default) or default for key,default in [('proxy_mode','accelerated'),('proxy_url','')]]
     return hashlib.sha256(json.dumps(values).encode('utf-8')).hexdigest()
 
 def mark_connection_tested(profile):

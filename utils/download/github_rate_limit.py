@@ -102,6 +102,10 @@ def api_get(url: str, session: Optional[requests.Session] = None, **kwargs) -> O
         )
         return None
     headers = {"User-Agent": APP_USER_AGENT, "Accept": "application/vnd.github+json", **kwargs.pop("headers", {})}
-    response = (session or requests).get(url, headers=headers, **kwargs)
+    if session is None:
+        from utils.download.network_route import create_network_session
+        with create_network_session() as temporary:
+            response=temporary.get(url,headers=headers,**kwargs)
+    else:response=session.get(url,headers=headers,**kwargs)
     note_response(response)
     return response

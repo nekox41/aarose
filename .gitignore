@@ -174,3 +174,5 @@ relay-worker/.wrangler/
 !/test/test_base_data.py
 
 !/test/test_shutdown.py
+
+!/test/test_network_route.py

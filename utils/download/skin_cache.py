@@ -6,7 +6,6 @@ import re
 import threading
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import requests
 from config import get_config_option, get_config_float
@@ -18,11 +17,10 @@ from utils.download.skin_sync import SkinSync, Manifest, blob_sha, RAW_BASE
 log = get_logger()
 
 
-class BudgetSession(requests.Session):
-    def __init__(self):
-        super().__init__()
-        self.deadline = None
+from utils.download.network_route import RoutedSession
 
+
+class BudgetSession(RoutedSession):
     def get(self, url, **kwargs):
         if self.deadline is not None:
             remaining = self.deadline-time.monotonic()
@@ -32,16 +30,7 @@ class BudgetSession(requests.Session):
 
 
 def network_session():
-    session = BudgetSession()
-    mode = get_config_option('Downloads', 'proxy_mode', 'system')
-    session.trust_env = mode == 'system'
-    if mode == 'custom':
-        proxy = get_config_option('Downloads', 'proxy_url', '') or ''
-        parsed = urlsplit(proxy)
-        if parsed.scheme not in ('http', 'https', 'socks5', 'socks5h') or not parsed.hostname:
-            raise ValueError('Invalid download proxy URL')
-        session.proxies.update(http=proxy, https=proxy)
-    return session
+    return BudgetSession(get_config_option('Downloads','proxy_mode','accelerated') or 'accelerated',get_config_option('Downloads','proxy_url','') or '')
 
 
 def wait_limit():
@@ -116,22 +105,31 @@ class SkinCache:
         # Pin to the manifest commit. Never silently accept different main content.
         url = f'{RAW_BASE}/{manifest.commit or "main"}/{requests.utils.quote(path)}'
         session = network_session()
+        session.deadline=deadline
         try:
-            with session.get(url, stream=True, timeout=(min(3, remaining), min(1, remaining))) as response:
-                response.raise_for_status()
-                digest = hashlib.sha1(b'blob %d\0' % size)
-                received = 0
-                with atomic_write(target, 'wb', durable=False) as output:
-                    for chunk in response.iter_content(65536):
-                        if time.monotonic() >= deadline: raise TimeoutError('Skin download exceeded waiting limit')
-                        if chunk:
-                            received += len(chunk)
-                            if received > size: raise ValueError('Skin size mismatch')
-                            digest.update(chunk)
-                            output.write(chunk)
-                    if time.monotonic() >= deadline: raise TimeoutError("Skin download waiting limit reached")
-                    if received != size or digest.hexdigest() != sha:
-                        raise ValueError('Skin checksum mismatch')
+            for attempt in range(3):
+                remaining=deadline-time.monotonic()
+                if remaining<=0:raise TimeoutError("Skin download waiting limit reached")
+                response=None
+                try:
+                    with session.get(url, stream=True, timeout=(min(3, remaining), min(1, remaining))) as response:
+                        response.raise_for_status()
+                        digest = hashlib.sha1(b'blob %d\0' % size)
+                        received = 0
+                        with atomic_write(target, 'wb', durable=False) as output:
+                            for chunk in response.iter_content(65536):
+                                if time.monotonic() >= deadline: raise TimeoutError('Skin download exceeded waiting limit')
+                                if chunk:
+                                    received += len(chunk)
+                                    if received > size: raise ValueError('Skin size mismatch')
+                                    digest.update(chunk)
+                                    output.write(chunk)
+                            if time.monotonic() >= deadline: raise TimeoutError("Skin download waiting limit reached")
+                            if received != size or digest.hexdigest() != sha:
+                                raise ValueError('Skin checksum mismatch')
+                    return
+                except (requests.RequestException,ValueError):
+                    if response is None or not hasattr(session,'reject_response') or not session.reject_response(response) or attempt==2 or time.monotonic()>=deadline:raise
         finally:
             session.close()
 
@@ -234,9 +232,9 @@ class SkinCache:
                 self.estimate_seconds=estimated
                 log.info('[DOWNLOAD] Test skin %.2fs; median-size estimate %.2fs (estimate only)',time.monotonic()-started,estimated)
                 if estimated>wait_limit() and notify:
-                    network_warning(tray,'预计下载时间超过等待上限。请从托盘“下载、代理与缓存设置”启用代理后重新测速。')
+                    network_warning(tray,'预计下载时间超过等待上限。请从托盘“代理设置”启用代理后重新测速。')
             except (OSError,requests.RequestException,ValueError,RuntimeError):
-                if notify: network_warning(tray,'GitHub 皮肤测速失败或超时。请从托盘“下载、代理与缓存设置”配置代理。')
+                if notify: network_warning(tray,'GitHub 皮肤测速失败或超时。请从托盘“代理设置”配置代理。')
             self.trim()
         return True
 

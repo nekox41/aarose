@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch,MagicMock
 
 from launcher.update import update_downloader
 from launcher.update.update_downloader import UpdateDownloader
@@ -40,7 +40,8 @@ class PartialDownloadTests(unittest.TestCase):
         self.downloader = UpdateDownloader()
 
     def download_hash_file(self, response):
-        with patch.object(update_downloader.requests, 'get', return_value=response):
+        session=MagicMock();session.__enter__.return_value=session;session.get.return_value=response
+        with patch.object(update_downloader,'create_network_session',return_value=session):
             return self.downloader.download_hash_file('https://example.invalid/h', self.target, lambda _: None)
 
     def test_a_dropped_connection_keeps_the_existing_file(self):
@@ -67,7 +68,8 @@ class PartialDownloadTests(unittest.TestCase):
         self.assertTrue(self.download_hash_file(FakeResponse([b'decoded body'], headers=headers)))
 
     def test_the_update_package_is_checked_against_the_release_asset_size(self):
-        with patch.object(update_downloader.requests, 'get', return_value=FakeResponse([b'abc'])):
+        session=MagicMock();session.__enter__.return_value=session;session.get.return_value=FakeResponse([b'abc'])
+        with patch.object(update_downloader,'create_network_session',return_value=session):
             ok = self.downloader.download_update(
                 'https://example.invalid/u.zip', self.target, lambda _: None, total_size=10,
             )

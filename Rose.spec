@@ -24,6 +24,9 @@ if Path('assets').exists() and Path('assets').is_dir():
 else:
     print("[WARNING] Assets directory not found")
 
+if not Path('assets/github-accelerator-nodes.json').is_file():
+    raise RuntimeError('GitHub accelerator node catalog is missing.')
+
 # Icons have been moved to assets folder, no separate icons directory needed
 
 # The tray collector ships within assets, using the same frozen path resolver.

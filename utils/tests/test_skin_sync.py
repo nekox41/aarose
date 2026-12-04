@@ -5,7 +5,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch,Mock
 
 from utils.download import github_rate_limit, skin_sync
 from utils.download.repo_downloader import RepoDownloader
@@ -357,6 +357,9 @@ class ReleaseCheckTests(unittest.TestCase):
     def setUp(self):
         from launcher.update import github_client
         self.github_client = github_client
+        self.session=Mock()
+        route=patch.object(github_client,"create_network_session",return_value=self.session)
+        route.start();self.addCleanup(route.stop)
 
     def test_the_latest_release_comes_from_the_redirect(self):
         def head(url, **kwargs):
@@ -364,7 +367,7 @@ class ReleaseCheckTests(unittest.TestCase):
             return FakeResponse(200, headers={"Content-Length": "35066861"})
 
         redirect = FakeResponse(302, headers={"Location": "https://github.com/Alban1911/Rose/releases/tag/1.5.2"})
-        with patch("requests.get", return_value=redirect), patch("requests.head", side_effect=head), \
+        with patch.object(self.session,"get", return_value=redirect), patch.object(self.session,"head", side_effect=head), \
                 patch.object(self.github_client.github_rate_limit, "api_get") as api:
             release = self.github_client.GitHubClient().get_latest_release()
 
@@ -375,7 +378,7 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def test_the_api_is_the_fallback(self):
         api_release = {"tag_name": "1.5.2", "assets": []}
-        with patch("requests.get", return_value=FakeResponse(200)), \
+        with patch.object(self.session,"get", return_value=FakeResponse(200)), \
                 patch.object(self.github_client.github_rate_limit, "api_get",
                              return_value=FakeResponse(200, json.dumps(api_release).encode())):
             self.assertEqual(self.github_client.GitHubClient().get_latest_release(), api_release)

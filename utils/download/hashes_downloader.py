@@ -33,7 +33,8 @@ class HashesDownloader:
         self.hashes_path = "hashes/lol"
         
         # Create session for API requests
-        self.session = requests.Session()
+        from utils.download.network_route import create_network_session
+        self.session = create_network_session()
         self.session.headers.update({
             'User-Agent': APP_USER_AGENT,
             'Accept': 'application/vnd.github.v3+json'
