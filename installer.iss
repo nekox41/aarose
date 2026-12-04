@@ -2,10 +2,10 @@
 ; This creates a proper Windows installer that registers the app
 
 #define MyAppName "aarose"
-#define MyAppVersion "1.7.1"
-#define MyAppVersionInfo "1.7.1.0"
+#define MyAppVersion "1.7.2"
+#define MyAppVersionInfo "1.7.2.0"
 #define MyAppPublisher "aameow"
-#define MyAppURL "https://github.com/Alban1911/Rose"
+#define MyAppURL "https://github.com/nekox41/aarose"
 #define MyAppExeName "aarose.exe"
 #define MyAppDescription "Effortless skin changer for League of Legends"
 ; Must match config.SINGLE_INSTANCE_MUTEX_NAME (used by the app to enforce single-instance)
@@ -77,9 +77,13 @@ Type: filesandordirs; Name: "{app}\injection\mods"
 ; run at install time, not when the user answers)
 
 [Code]
+#include "installer/upgrade_cleanup.iss"
 var
   { The uninstaller's keep-data checkbox. Left nil in silent mode. }
   KeepUserDataBox: TNewCheckBox;
+  UpgradePrepared: Boolean;
+  PreviousSkinCache: String;
+  PreviousCardCache: String;
 
 function _UserDataFolder(): String;
 begin
@@ -358,7 +362,8 @@ end;
 procedure _DeleteLocalAppDataRose();
 begin
   { Ensure user data is removed before running external cleanup }
-  DelTree(_UserDataFolder(), True, True, True);
+  if not _DeleteOwnedTree(_UserDataFolder()) then
+    RaiseException('无法清理旧版用户数据，请关闭 aarose 后重试。');
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -386,4 +391,136 @@ begin
   begin
     _CleanupLegacyUninstallEntry();
   end;
+end;
+
+{ Reset upgrades run before file extraction, after the user starts installation. }
+procedure _CapturePreviousCaches();
+var
+  IniPath: String;
+begin
+  IniPath := AddBackslash(_UserDataFolder()) + 'config.ini';
+  if not FileExists(IniPath) then IniPath := ExpandConstant('{localappdata}\aarose-upgrade-reset.ini');
+  PreviousSkinCache := Trim(GetIniString('Downloads', 'skin_directory', '', IniPath));
+  PreviousCardCache := Trim(GetIniString('Downloads', 'card_directory', '', IniPath));
+end;
+
+function _CachePathsSafe(): Boolean;
+begin
+  Result := _SafeDirectory(_UserDataFolder());
+  if not Result then Exit;
+  if PreviousSkinCache <> '' then
+  begin
+    Result := _SafeDirectory(PreviousSkinCache);
+    if Result and DirExists(PreviousSkinCache) then
+      Result := FileExists(AddBackslash(PreviousSkinCache) + '.aarose-skin-library') and
+        _ValidateTree(PreviousSkinCache);
+    if not Result then Exit;
+  end;
+  { The runtime only stores separate card caches under a marked skin library. }
+  if (PreviousCardCache <> '') and DirExists(PreviousCardCache) then
+    Result := (CompareText(ExtractFileName(_Canonical(PreviousCardCache)), '.chroma_art') = 0) and
+      _SafeDirectory(PreviousCardCache) and
+      ((CompareText(_Canonical(PreviousCardCache), _Canonical(_UserDataFolder() + '\skins\.chroma_art')) = 0) or
+       (FileExists(AddBackslash(ExtractFileDir(_Canonical(PreviousCardCache))) + '.aarose-skin-library'))) and
+      _ValidateTree(PreviousCardCache);
+end;
+
+function _UninstallPrevious(const RootKey: Integer): Boolean;
+var
+  Key, Command, Location, DisplayName, Uninstaller: String;
+  Code: Integer;
+begin
+  Result := True;
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{16F70ECB-3B1C-4EA6-A42B-2E16255F78F3}_is1';
+  if not RegQueryStringValue(RootKey, Key, 'UninstallString', Command) then Exit;
+  if not RegQueryStringValue(RootKey, Key, 'DisplayName', DisplayName) or
+     (Pos('aarose', Lowercase(DisplayName)) = 0) then
+  begin Result := False; Exit; end;
+  if not RegQueryStringValue(RootKey, Key, 'InstallLocation', Location) then
+  begin Result := False; Exit; end;
+  Uninstaller := RemoveQuotes(Trim(Command));
+  if not _SafeDirectory(Location) or
+     (CompareText(_Canonical(ExtractFileDir(Uninstaller)), _Canonical(Location)) <> 0) or
+     (Pos('unins', Lowercase(ExtractFileName(Uninstaller))) <> 1) or
+     (CompareText(ExtractFileExt(Uninstaller), '.exe') <> 0) or
+     not FileExists(Uninstaller) then
+  begin Result := False; Exit; end;
+  if not _UnlinkOwnedReferences(AddBackslash(Location) + '_internal') or
+     not _UnlinkOwnedReferences(AddBackslash(Location) + 'injection\mods') or
+     not _UnlinkOwnedReferences(AddBackslash(Location) + 'injection\overlay') then
+  begin Result := False; Exit; end;
+  Log('Uninstalling previous aarose: ' + Uninstaller);
+  Result := Exec(Uninstaller, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART',
+    Location, SW_HIDE, ewWaitUntilTerminated, Code);
+  if Result then Result := (Code = 0) and not RegKeyExists(RootKey, Key);
+end;
+
+function _AaroseProcessesRunning(): Boolean;
+var
+  Locator, Service, Processes: Variant;
+begin
+  Result := True; { Fail closed: a download worker must never race cleanup. }
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('localhost', 'root\CIMV2');
+    Processes := Service.ExecQuery('SELECT Name FROM Win32_Process WHERE Name="aarose.exe"');
+    Result := Processes.Count > 0;
+  except
+    Log('Cannot inspect aarose processes; refusing destructive upgrade.');
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if UpgradePrepared then Exit;
+  if CheckForMutexes('{#MyAppMutex}') or _AaroseProcessesRunning() or _IsLeagueRunning() then
+  begin
+    Result := '请先退出 aarose（包括托盘和后台卡面下载）及英雄联盟，再重新安装。';
+    Exit;
+  end;
+  if not _SafeDirectory(ExpandConstant('{app}')) or
+     not _SafeDirectory(ExpandConstant('{localappdata}')) or
+     ((_WinGetFileAttributes(ExpandConstant('{localappdata}\aarose-upgrade-reset.ini')) <> -1) and
+      ((_WinGetFileAttributes(ExpandConstant('{localappdata}\aarose-upgrade-reset.ini')) and $400) <> 0)) then
+  begin Result := '安装或清理记录路径包含链接，已停止安装。'; Exit; end;
+  _CapturePreviousCaches();
+  if not _CachePathsSafe() then
+  begin Result := '旧版缓存路径不安全或含有目录链接，已停止安装，未清理数据。'; Exit; end;
+  { Persist outside the old data root so cleanup remains retryable after uninstall. }
+  if not SetIniString('Downloads', 'skin_directory', PreviousSkinCache, ExpandConstant('{localappdata}\aarose-upgrade-reset.ini')) or
+     not SetIniString('Downloads', 'card_directory', PreviousCardCache, ExpandConstant('{localappdata}\aarose-upgrade-reset.ini')) then
+  begin Result := '无法保存升级清理记录，已停止安装。'; Exit; end;
+  if not _UnlinkOwnedReferences(_UserDataFolder()) then
+  begin Result := '旧版用户数据中的链接无法移除，已停止安装。'; Exit; end;
+  if not _UninstallPrevious(HKLM64) or not _UninstallPrevious(HKLM32) or
+     not _UninstallPrevious(HKCU64) or not _UninstallPrevious(HKCU32) then
+  begin Result := '旧版本卸载未完成，已停止安装。请检查旧版卸载程序后重试。'; Exit; end;
+  { Delete card cache before the library marker is removed. }
+  if (PreviousCardCache <> '') and DirExists(PreviousCardCache) then
+    if not _DeleteOwnedTree(PreviousCardCache) then
+    begin Result := '旧版卡面缓存清理失败，已停止安装。'; Exit; end;
+  if not _CleanExternalSkinCache(PreviousSkinCache) then
+  begin Result := '旧版皮肤缓存清理失败，已停止安装。'; Exit; end;
+  if not _DeleteOwnedTree(_UserDataFolder()) then
+  begin Result := '旧版配置或缓存仍被占用，已停止安装。'; Exit; end;
+  { Never allow a portable config in the installation root to resurrect settings. }
+  if FileExists(ExpandConstant('{app}\config.ini')) then
+    if not DeleteFile(ExpandConstant('{app}\config.ini')) then
+    begin Result := '旧版安装目录配置清理失败，已停止安装。'; Exit; end;
+  if not DeleteFile(ExpandConstant('{localappdata}\aarose-upgrade-reset.ini')) then
+  begin Result := '升级清理记录仍被占用，已停止安装。'; Exit; end;
+  if PreviousSkinCache <> '' then
+  begin
+    DeleteFile(AddBackslash(PreviousSkinCache) + '.aarose-skin-library');
+    RemoveDir(PreviousSkinCache);
+  end;
+  UpgradePrepared := True;
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo,
+  MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := MemoDirInfo + NewLine + MemoGroupInfo + NewLine + MemoTasksInfo + NewLine + NewLine +
+    '本次安装会卸载旧版 aarose，并清除旧配置、皮肤及臻彩卡面缓存（包括已迁移的缓存）。';
 end;

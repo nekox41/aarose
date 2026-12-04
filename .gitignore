@@ -86,7 +86,8 @@ Pengu Loader/Pengu Loader.exe.config
 vendor/PenguLoader-1.1.6/loader/bin/
 vendor/PenguLoader-1.1.6/loader/obj/
 # Installer
-installer/
+/installer/*
+!/installer/upgrade_cleanup.iss
 Output/
 
 # Testing
@@ -161,3 +162,5 @@ relay-worker/.wrangler/
 !/test/test_loading_art.py
 
 !/test/test_library_settings.py
+
+!/test/test_installer_cleanup.py

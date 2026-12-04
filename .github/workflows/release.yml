@@ -50,6 +50,9 @@ jobs:
           }
           "INNO_SETUP_PATH=$compiler" >> $env:GITHUB_ENV
 
+      - name: Test native upgrade cleanup in disposable directories
+        run: python -m unittest test.test_installer_cleanup
+
       - name: Build aarose
         run: python -m PyInstaller --noconfirm Rose.spec
 
@@ -83,5 +86,5 @@ jobs:
             Write-Host "Release $tag is already published."
             exit 0
           }
-          gh release create $tag @assets --target $env:GITHUB_SHA --title "aarose $version ($shortSha)" --notes "Windows x64 installer built from master commit $env:GITHUB_SHA."
+          gh release create $tag @assets --target $env:GITHUB_SHA --title "aarose $version ($shortSha)" --notes "Windows x64 安装包，构建提交：$env:GITHUB_SHA。安装将卸载旧版，并清除旧配置、皮肤和臻彩缓存（包括迁移到其他磁盘的缓存）。安装前请退出 aarose 和英雄联盟。"
           exit $LASTEXITCODE
