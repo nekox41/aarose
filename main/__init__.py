@@ -436,7 +436,7 @@ from state import AppStatus
 from utils.core.logging import get_logger, log_success
 from utils.core.issue_reporter import report_issue
 from utils.threading.thread_manager import create_daemon_thread
-from config import APP_VERSION, MAIN_LOOP_FORCE_QUIT_TIMEOUT_S, get_config_option, set_config_option
+from config import APP_VERSION, get_config_option, set_config_option
 from injection.config.config_manager import ConfigManager
 from injection.game.game_detector import GameDetector
 import time
@@ -708,114 +708,62 @@ def run_league_unlock(args: Optional[argparse.Namespace] = None,
         except Exception as e:
             log.warning(f"[Main] Failed to re-initialize after reconnection: {e}")
 
-    # Update tray manager quit callback now that state is available
+    # The tray arms the unconditional shutdown deadline even during early startup.
     if tray_manager:
         def updated_tray_quit_callback():
-            """Callback for tray quit - set the shared state stop flag"""
-            log.info("Setting stop flag from tray quit")
-            log.debug(f"[DEBUG] State before setting stop: {state.stop}")
-            state.stop = True
-            log.debug(f"[DEBUG] State after setting stop: {state.stop}")
-            log.info("Stop flag set - main loop should exit")
-            
-            # Immediately try to trigger any pending console operations that might be blocking
-            if sys.platform == "win32":
-                try:
-                    # Force a console input check to unblock any stuck operations
-                    import msvcrt  # Windows-only module
-                    if msvcrt.kbhit():
-                        msvcrt.getch()  # Consume any pending input
-                except (ImportError, OSError) as e:
-                    log.debug(f"Console input check failed: {e}")
-            
-            # Add a timeout to force quit if main loop doesn't exit
-            def force_quit_timeout():
-                import time
-                from .core.signals import force_quit_handler
-                time.sleep(MAIN_LOOP_FORCE_QUIT_TIMEOUT_S)
-                from .core.state import get_app_state
-                app_state = get_app_state()
-                if not app_state.shutting_down:
-                    log.warning(f"Main loop did not exit within {MAIN_LOOP_FORCE_QUIT_TIMEOUT_S}s - forcing quit")
-                    force_quit_handler()
-            
-            timeout_thread = create_daemon_thread(target=force_quit_timeout, 
-                                                 name="ForceQuitTimeout")
-            timeout_thread.start()
-        
-        tray_manager.quit_callback = updated_tray_quit_callback
+            state.stop=True
+            log.info("Stop requested from tray; cancelling startup and background work")
+        tray_manager.quit_callback=updated_tray_quit_callback
 
         def updated_tray_restart_callback():
-            """Callback for tray restart - relaunch Rose after this process exits"""
-            log.info("Restart requested from tray - scheduling relaunch")
-            if not _schedule_restart():
-                log.warning("Restart scheduling failed; Rose will quit without relaunching")
-            state.stop = True
-            log.info("Stop flag set - main loop should exit before relaunch")
+            if not _schedule_restart():log.warning("Restart scheduling failed; quitting")
+            state.stop=True
+        tray_manager.restart_callback=updated_tray_restart_callback
 
-            # Immediately try to trigger any pending console operations that might be blocking
-            if sys.platform == "win32":
-                try:
-                    # Force a console input check to unblock any stuck operations
-                    import msvcrt  # Windows-only module
-                    if msvcrt.kbhit():
-                        msvcrt.getch()  # Consume any pending input
-                except (ImportError, OSError) as e:
-                    log.debug(f"Console input check failed: {e}")
-
-            # Add a timeout to force quit if main loop doesn't exit
-            def force_quit_timeout():
-                import time
-                from .core.signals import force_quit_handler
-                time.sleep(MAIN_LOOP_FORCE_QUIT_TIMEOUT_S)
-                from .core.state import get_app_state
-                app_state = get_app_state()
-                if not app_state.shutting_down:
-                    log.warning(f"Main loop did not exit within {MAIN_LOOP_FORCE_QUIT_TIMEOUT_S}s - forcing quit")
-                    force_quit_handler()
-
-            timeout_thread = create_daemon_thread(target=force_quit_timeout,
-                                                 name="ForceQuitTimeout")
-            timeout_thread.start()
-
-        tray_manager.restart_callback = updated_tray_restart_callback
-    
-    # Initialize threads (this starts the WebSocket server)
-    thread_manager, t_phase, t_ui, t_ws, t_lcu_monitor = initialize_threads(
-        lcu, state, args, injection_manager, skin_scraper, app_status, on_lcu_disconnected, on_lcu_reconnected
-    )
-
-    # Activate Pengu now rather than once a client runs: a client started after
-    # Rose then loads the plugins itself instead of starting without them and
-    # waiting for a restart. A running client is restarted (the bridge is up).
-    log.info("Activating Pengu Loader...")
-    pengu_active = pengu_loader.activate_on_start(get_config_option("General", "clientPath"))
-    if not pengu_active:
-        log.warning("Pengu Loader could not be activated yet; retrying once the client is up")
-
-    # Wait for WebSocket status to be active before setting up the injection system
-    log.info("Waiting for WebSocket status to be active...")
-    while not t_ws.connection.is_connected:
-        time.sleep(0.1)
-
-    log.info("WebSocket status is active, proceeding with Pengu Loader and injection system setup")
-
-    # A restart the client refused while it was still starting goes through now
-    pengu_loader.retry_deferred_restart()
-
-    # Setup Pengu Loader and injection system (LCU is already connected when WebSocket is active)
-    _setup_pengu_and_injection(lcu, injection_manager, activate_pengu=not pengu_active)
-
-    from utils.integration.startup_verifier import StartupInjectionVerifier
-    verifier = StartupInjectionVerifier(lcu, state, t_ui.websocket_server, _warn_pengu_injection_failed)
-    thread_manager.register("Startup injection verifier", verifier, stop_method=verifier.stop)
-    verifier.start()
-    
-    # Run main loop
+    from utils.system.shutdown import shutdown_requested
+    from utils.threading.thread_manager import ThreadManager
+    thread_manager=ThreadManager()
     try:
+        if shutdown_requested():
+            state.stop=True
+            return
+        # Initialize threads (this starts the WebSocket server)
+        thread_manager, t_phase, t_ui, t_ws, t_lcu_monitor = initialize_threads(
+            lcu, state, args, injection_manager, skin_scraper, app_status, on_lcu_disconnected, on_lcu_reconnected
+        )
+        if state.stop or shutdown_requested():return
+
+        # Activate Pengu now rather than once a client runs: a client started after
+        # Rose then loads the plugins itself instead of starting without them and
+        # waiting for a restart. A running client is restarted (the bridge is up).
+        log.info("Activating Pengu Loader...")
+        pengu_active = pengu_loader.activate_on_start(get_config_option("General", "clientPath"))
+        if not pengu_active:
+            log.warning("Pengu Loader could not be activated yet; retrying once the client is up")
+
+        # Wait for WebSocket status to be active before setting up the injection system
+        log.info("Waiting for WebSocket status to be active...")
+        from .runtime.startup import wait_for_connection
+        if not wait_for_connection(t_ws.connection,state):return
+
+        log.info("WebSocket status is active, proceeding with Pengu Loader and injection system setup")
+
+        if state.stop or shutdown_requested():return
+        # A restart the client refused while it was still starting goes through now
+        pengu_loader.retry_deferred_restart()
+        if state.stop or shutdown_requested():return
+
+        # Setup Pengu Loader and injection system (LCU is already connected when WebSocket is active)
+        _setup_pengu_and_injection(lcu, injection_manager, activate_pengu=not pengu_active)
+        if state.stop or shutdown_requested():return
+
+        from utils.integration.startup_verifier import StartupInjectionVerifier
+        verifier = StartupInjectionVerifier(lcu, state, t_ui.websocket_server, _warn_pengu_injection_failed)
+        thread_manager.register("Startup injection verifier", verifier, stop_method=verifier.stop)
+        verifier.start()
+
         run_main_loop(state, skin_scraper)
     finally:
-        # Perform cleanup
         perform_cleanup(state, thread_manager, tray_manager, injection_manager)
 
 

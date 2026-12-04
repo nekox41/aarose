@@ -295,3 +295,12 @@ def ensure_cached_card(skin_id):
         except Exception:
             log.warning('[CHROMA-ART] Selected card unavailable from Tencent: %s',skin_id)
             return None
+
+
+def run_installer_prefetch():
+    from utils.system.shutdown import BackgroundDownloadState
+    import psutil
+    state=BackgroundDownloadState(started_at=psutil.Process().create_time())
+    state.watch_for_quit()
+    try:return run_background_sync(state)
+    finally:state.finished.set()

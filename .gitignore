@@ -172,3 +172,5 @@ relay-worker/.wrangler/
 /assets/base-data/resources/
 
 !/test/test_base_data.py
+
+!/test/test_shutdown.py

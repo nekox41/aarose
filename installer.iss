@@ -2,8 +2,8 @@
 ; This creates a proper Windows installer that registers the app
 
 #define MyAppName "aarose"
-#define MyAppVersion "1.7.3"
-#define MyAppVersionInfo "1.7.3.0"
+#define MyAppVersion "1.7.4"
+#define MyAppVersionInfo "1.7.4.0"
 #define MyAppPublisher "aameow"
 #define MyAppURL "https://github.com/nekox41/aarose"
 #define MyAppExeName "aarose.exe"

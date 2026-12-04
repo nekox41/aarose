@@ -69,12 +69,12 @@ class ThreadManager:
         Stop all threads gracefully with timeout
         
         Args:
-            timeout: Maximum time to wait for each thread (seconds)
+            timeout: Total join budget for all managed threads (seconds)
             
         Returns:
             Tuple of (list of threads still alive, total elapsed time)
         """
-        cleanup_start = time.time()
+        cleanup_start = time.monotonic()
         still_alive = []
         
         log_action(log, "Stopping all managed threads", "")
@@ -95,7 +95,8 @@ class ThreadManager:
         for managed in threads_copy:
             if managed.thread.is_alive():
                 log.debug(f"Waiting for {managed.name} thread...")
-                managed.thread.join(timeout=timeout)
+                if managed.thread is not threading.current_thread():
+                    managed.thread.join(timeout=max(0,timeout-(time.monotonic()-cleanup_start)))
                 
                 if managed.thread.is_alive():
                     log.warning(f"{managed.name} thread did not stop within {timeout}s timeout")
@@ -103,7 +104,7 @@ class ThreadManager:
                 else:
                     log_success(log, f"{managed.name} thread stopped", "")
         
-        elapsed = time.time() - cleanup_start
+        elapsed = time.monotonic() - cleanup_start
         return still_alive, elapsed
     
     @property

@@ -20,8 +20,8 @@ from main import main
 
 if __name__ == "__main__":
         if "--prefetch-chroma-art" in sys.argv:
-            from utils.download.chroma_art import run_background_sync
-            try:run_background_sync()
+            from utils.download.chroma_art import run_installer_prefetch
+            try:run_installer_prefetch()
             except Exception:pass  # Silent installer task; normal startup retries.
         else:
             main()

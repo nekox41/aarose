@@ -22,24 +22,18 @@ def signal_handler(signum, frame):
     if app_state.shutting_down:
         return  # Prevent multiple shutdown attempts
     app_state.shutting_down = True
-    
+    from utils.system.shutdown import request_shutdown
+    request_shutdown()
     print(f"\nReceived signal {signum}, initiating graceful shutdown...")
-    try:
-        pengu_loader.deactivate_on_exit()
-    except Exception:
-        log.warning("Failed to deactivate Pengu Loader during shutdown", exc_info=True)
-    # Let run_league_unlock() reach its finally block so the thread manager,
-    # tray and injection processes are cleaned up as well.  The direct Pengu
-    # deactivation above remains a safety net for signals received early in
-    # startup, before the main cleanup scope exists.
+    # Cleanup, including Pengu deactivation, runs inside the guarded main finally.
     raise KeyboardInterrupt
 
 
 def force_quit_handler():
     """Force quit handler that can be called from anywhere"""
     app_state = get_app_state()
-    if app_state.shutting_down:
-        return
+    from utils.system.shutdown import request_shutdown
+    request_shutdown()
     app_state.shutting_down = True
     
     print("\nForce quit initiated...")

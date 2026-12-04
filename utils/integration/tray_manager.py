@@ -153,6 +153,8 @@ class TrayManager:
     
     def _on_quit(self, icon, item):
         """Handle quit menu item click"""
+        from utils.system.shutdown import request_shutdown
+        request_shutdown()
         log.info("Quit requested from system tray")
         try:
             # Set stop event immediately to signal shutdown
@@ -210,6 +212,8 @@ class TrayManager:
     def _on_restart(self, icon, item):
         """Handle restart menu item click"""
         log.info("Restart requested from system tray")
+        from utils.system.shutdown import request_shutdown
+        request_shutdown()
         try:
             # Set stop event immediately to signal shutdown
             self._stop_event.set()
