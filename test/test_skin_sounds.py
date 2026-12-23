@@ -139,14 +139,15 @@ class SkinSoundsTests(unittest.TestCase):
         injector = SkinInjector.__new__(SkinInjector)
         injector.game_dir = self.game_dir
         injector.mods_dir = self.mods_dir
+        injector.zips_dir = self.mods_dir
+        injector.zip_resolver = MagicMock()
+        injector.zip_resolver.resolve_zip.return_value = fake_zip
         injector.mod_manager = MagicMock()
         injector.mod_manager.extract_zip_to_mod.return_value = self.mods_dir / mod_name
-        injector.skins_dir = self.mods_dir
 
-        with patch.object(injector, "find_skin_zip", return_value=fake_zip), \
-             patch("injection.core.injector.build_loading_name", return_value=None), \
+        with patch("injection.core.injector.build_loading_name", return_value=None), \
              patch("injection.loadingname.loading_art.build"):
-            mod_names = injector.prepare_skin_mods("Yasuo_Skin09", self.mods_dir, classic=False)
+            mod_names = injector.prepare_skin_mods("skin_157009", self.mods_dir, champion_id=157, classic=False)
 
         self.assertEqual(mod_names, [mod_name, f"{FOLDER_PREFIX}{mod_name}"])
 
