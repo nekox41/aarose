@@ -90,7 +90,7 @@ def initialize_core_components(args, injection_threshold: Optional[float] = None
         # Don't initialize injection system yet - wait for WebSocket to be active
         # This will be called in main/__init__.py after WebSocket is ready
         
-        # Startup uses the verified bundled snapshot; optional updates run after proxy setup.
+        # Startup uses the verified bundled snapshot.
         # No need to check again here - launcher ensures hashes are ready
         if getattr(args, "dev", False):
             log.info("Skipping hashes.game.txt check (dev mode)")

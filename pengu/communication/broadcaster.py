@@ -332,6 +332,25 @@ class Broadcaster:
         """
         self._send_message(message)
 
+    def broadcast_skin_download_status(
+        self,
+        status: str,
+        skin_id: str,
+        skin_name: str = "",
+        elapsed_s: float = 0.0,
+        node: str = "",
+        error: str = "",
+    ) -> None:
+        self.broadcast_raw(json.dumps({
+            "type": "skin-download-status",
+            "status": status,
+            "skinId": str(skin_id),
+            "skinName": skin_name,
+            "elapsedSeconds": elapsed_s,
+            "node": node,
+            "error": error,
+        }))
+
     def broadcast_party_state(self) -> None:
         """Broadcast party mode state to JavaScript clients"""
         if not self.websocket_server.loop or not self.websocket_server.connections:

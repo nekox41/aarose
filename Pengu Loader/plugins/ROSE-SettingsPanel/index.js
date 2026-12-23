@@ -3139,7 +3139,7 @@
     });
     form.appendChild(saveButton);
 
-    // Download settings stay in the client; only proxy configuration is in tray.
+    // Download settings stay in the client.
     const downloads = document.createElement("div");
     downloads.style.cssText = "width:100%;margin:10px 0;padding:10px 0;border-top:1px solid #66552c;";
     const downloadTitle = document.createElement("div");downloadTitle.textContent="皮肤下载与缓存";downloads.appendChild(downloadTitle);
@@ -3163,6 +3163,21 @@
       apply.disabled=true;downloadStatus.textContent="正在保存；需要迁移时请勿退出…";
       bridge?.send({type:"download-settings-save",directory,cacheCount,waitSeconds});
     });downloads.appendChild(apply);
+    const speedTestBtn=document.createElement("lol-uikit-flat-button-secondary");
+    speedTestBtn.type="button";speedTestBtn.id="aarose-speed-test-btn";speedTestBtn.textContent="测试 GitHub 下载速度";
+    speedTestBtn.style.marginTop="8px";
+    const speedTestResult=document.createElement("div");
+    speedTestResult.id="aarose-speed-test-result";
+    speedTestResult.style.cssText="margin-top:8px;color:#c8aa6e;white-space:pre-line;";
+    speedTestBtn.addEventListener("click",()=>{
+      if(speedTestBtn.disabled)return;
+      speedTestBtn.disabled=true;
+      speedTestResult.style.color="#c8aa6e";
+      speedTestResult.textContent="正在通过加速线路测速…";
+      bridge?.send({type:"download-speed-test"});
+    });
+    downloads.appendChild(speedTestBtn);
+    downloads.appendChild(speedTestResult);
     form.insertBefore(downloads,saveButton);
     flyoutContent.style.maxHeight="80vh";flyoutContent.style.overflowY="auto";
     setTimeout(()=>bridge?.send({type:"download-settings-request"}),100);
@@ -5900,6 +5915,41 @@
 
       // Subscribe to all message types
       bridge.subscribe("download-settings-data", handleDownloadSettings);
+      bridge.subscribe("download-speed-test-result", (payload) => {
+        const btn = document.getElementById("aarose-speed-test-btn");
+        const out = document.getElementById("aarose-speed-test-result");
+        if (!payload) return;
+        if (payload.busy) {
+          if (btn) btn.disabled = true;
+          if (out) {
+            out.style.color = "#c8aa6e";
+            out.textContent = payload.message || "正在通过加速线路测速…";
+          }
+          return;
+        }
+        if (btn) btn.disabled = false;
+        if (!out) return;
+        if (payload.ok) {
+          const bps = Number(payload.rateBytesPerSec || 0);
+          const speedText = bps >= 1024 * 1024
+            ? `${(bps / (1024 * 1024)).toFixed(2)} MB/s`
+            : `${(bps / 1024).toFixed(1)} KB/s`;
+          const lines = [`下载速度：${speedText}`];
+          if (payload.node) lines.push(`当前线路：${payload.node}`);
+          lines.push(`实测耗时：${payload.sampleSeconds}s｜预计中位皮肤耗时：${payload.estimateSeconds}s`);
+          if (payload.withinLimit) {
+            out.style.color = "#46c97a";
+            lines.push("线路正常，可顺畅换肤");
+          } else {
+            out.style.color = "#e6a23c";
+            lines.push("线路可用但偏慢，建议适当调大等待上限");
+          }
+          out.textContent = lines.join("\n");
+        } else {
+          out.style.color = "#e05a5a";
+          out.textContent = payload.error || "测速失败或超时，请检查网络连接后重试。";
+        }
+      });
       bridge.subscribe("download-folder-selected",payload=>{const input=document.getElementById("aarose-skin-directory");if(input&&payload.directory){input.value=payload.directory;input.dataset.edited="1";}});
       bridge.subscribe("settings-data", handleSettingsData);
       bridge.subscribe("settings-saved", handleSettingsSaved);

@@ -221,6 +221,7 @@ class MessageHandler:
         # Worker thread for BACKGROUND_MESSAGE_TYPES, started on first use
         self._background_queue: Optional[queue.Queue] = None
         self._background_lock = threading.Lock()
+        self._speed_test_lock = threading.Lock()
         self.websocket_server = websocket_server
         self.broadcaster = broadcaster
         self.skin_processor = skin_processor
@@ -316,6 +317,8 @@ class MessageHandler:
             self._handle_dice_button_click(payload)
         elif payload_type in ("download-settings-request", "download-settings-save", "download-folder-picker"):
             self._handle_download_settings(payload)
+        elif payload_type == "download-speed-test":
+            self._handle_download_speed_test()
         elif payload_type == "settings-request":
             self._handle_settings_request(payload)
         elif payload_type == "path-validate":
@@ -595,6 +598,41 @@ class MessageHandler:
             self._send_response(json.dumps({'type':'download-settings-data','success':True,'saved':kind=='download-settings-save',**result}))
         except Exception as error:
             self._send_response(json.dumps({'type':'download-settings-data','success':False,'error':str(error)}))
+
+    def _handle_download_speed_test(self):
+        if not self._speed_test_lock.acquire(blocking=False):
+            self._send_response(json.dumps({
+                "type": "download-speed-test-result",
+                "busy": True,
+                "message": "正在通过加速线路测速，请稍候…",
+            }))
+            return
+        self._send_response(json.dumps({
+            "type": "download-speed-test-result",
+            "busy": True,
+            "message": "正在通过加速线路测速，请稍候…",
+        }))
+
+        def _worker():
+            try:
+                from utils.download.skin_cache import cache
+                result = cache.speed_test()
+                self._send_response(json.dumps({
+                    "type": "download-speed-test-result",
+                    "busy": False,
+                    **result,
+                }))
+            except Exception:
+                self._send_response(json.dumps({
+                    "type": "download-speed-test-result",
+                    "busy": False,
+                    "ok": False,
+                    "error": "测速失败或超时，请检查网络连接后重试。",
+                }))
+            finally:
+                self._speed_test_lock.release()
+
+        threading.Thread(target=_worker, daemon=True, name="ClientSpeedTest").start()
 
     def _handle_settings_request(self, payload: dict) -> None:
         """Handle settings request"""

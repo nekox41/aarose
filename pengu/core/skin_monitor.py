@@ -93,6 +93,29 @@ class PenguSkinMonitorThread(threading.Thread):
         # Initialize broadcaster
         self.broadcaster = Broadcaster(self.websocket_server, shared_state, self.skin_mapping, skin_scraper)
 
+        # Bridge skin download events to connected clients without coupling skin_cache to pengu
+        try:
+            from utils.download.skin_cache import cache as _skin_cache
+
+            def _on_skin_download_event(status="", skin_id="", elapsed_s=0.0, node="", error=""):
+                skin_name = str(
+                    getattr(self.shared_state, "last_hovered_skin_name", None)
+                    or getattr(self.shared_state, "selected_skin_name", None)
+                    or ""
+                )
+                self.broadcaster.broadcast_skin_download_status(
+                    status=status,
+                    skin_id=str(skin_id),
+                    skin_name=skin_name,
+                    elapsed_s=elapsed_s,
+                    node=node,
+                    error=error,
+                )
+
+            _skin_cache.set_event_callback(_on_skin_download_event)
+        except Exception:
+            log.debug("[SkinMonitor] Could not attach skin download event callback", exc_info=True)
+
         # Initialize message handler
         self.message_handler = MessageHandler(
             shared_state=shared_state,

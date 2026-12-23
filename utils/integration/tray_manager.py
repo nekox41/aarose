@@ -306,17 +306,12 @@ class TrayManager:
             log.error(f"Failed to open logs folder: {e}")
             self._notify_diagnostics("Could not open the logs folder. Check folder permissions.")
 
-    def _on_download_settings(self, *args):
-        from utils.integration.download_settings import open_download_settings
-        open_download_settings()
-
     def _create_menu(self) -> pystray.Menu:
         """Create the context menu for the tray icon"""
         return pystray.Menu(
             pystray.MenuItem(f"aarose v{APP_VERSION} · aameow", None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("打开模组文件夹", self._on_open_mods),
-            pystray.MenuItem("代理设置", self._on_download_settings),
             pystray.MenuItem(
                 lambda item: "正在收集启动诊断…" if self._diagnostics_lock.locked() else "启动故障诊断",
                 self._on_diagnose_startup,

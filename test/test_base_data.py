@@ -55,17 +55,4 @@ class BaseDataTests(unittest.TestCase):
                 with self.assertRaises(ValueError):prepare(root)
             self.assertFalse((root/'injection/tools/hashes.game.txt').exists())
 
-    def test_hash_update_requires_test_of_current_proxy(self):
-        from utils.download import network_setup as net
-        options={}
-        def get(section,key,default=''):return options.get(key,default)
-        def put(section,key,value):options[key]=value
-        with patch.object(net,'get_config_option',side_effect=get),patch.object(net,'set_config_option',side_effect=put),patch('utils.download.hash_updater.update_hash_files',return_value=True) as update:
-            with self.assertRaises(ValueError):net.update_base_data()
-            update.assert_not_called()
-            first=net.proxy_profile();self.assertTrue(net.mark_connection_tested(first));self.assertTrue(net.update_base_data())
-            options.update(proxy_mode='custom',proxy_url='http://127.0.0.1:7890')
-            self.assertFalse(net.network_ready());self.assertFalse(net.mark_connection_tested(first))
-            with self.assertRaises(ValueError):net.update_base_data()
-
 if __name__=='__main__':unittest.main()

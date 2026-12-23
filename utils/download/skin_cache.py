@@ -30,7 +30,7 @@ class BudgetSession(RoutedSession):
 
 
 def network_session():
-    return BudgetSession(get_config_option('Downloads','proxy_mode','accelerated') or 'accelerated',get_config_option('Downloads','proxy_url','') or '')
+    return BudgetSession()
 
 
 def wait_limit():
@@ -42,7 +42,7 @@ def network_warning(tray, message):
         tray.icon.notify(message,'aarose downloads')
     else:
         from utils.system.admin_utils import show_message_box_threaded
-        show_message_box_threaded(message,'aarose 下载与代理',0x30)
+        show_message_box_threaded(message,'aarose 下载提示',0x30)
 
 
 class SkinCache:
@@ -53,8 +53,22 @@ class SkinCache:
         self.rate = None
         self.sample_seconds = None
         self.estimate_seconds = None
+        self.last_node = None
+        self._event_callback = None
         self.failures = {}
         self.transfers = threading.BoundedSemaphore(4)
+
+    def set_event_callback(self, callback):
+        self._event_callback = callback
+
+    def _emit_event(self, **event):
+        callback = self._event_callback
+        if callback is None:
+            return
+        try:
+            callback(**event)
+        except Exception:
+            log.debug('[DOWNLOAD] Event callback failed', exc_info=True)
 
     def sync(self):
         from utils.download.repo_downloader import RepoDownloader
@@ -93,7 +107,7 @@ class SkinCache:
             if manifest is None:
                 manifest = sync._read_manifest_copy()
             if manifest is None:
-                raise RuntimeError('Skin manifest unavailable; configure a proxy in Download settings')
+                raise RuntimeError('Skin manifest unavailable; please check your network connection or try again later')
             self.manifest = manifest
             return manifest
 
@@ -113,6 +127,9 @@ class SkinCache:
                 response=None
                 try:
                     with session.get(url, stream=True, timeout=(min(3, remaining), min(1, remaining))) as response:
+                        node = getattr(response, 'aarose_accelerator_node', None)
+                        if node:
+                            self.last_node = node
                         response.raise_for_status()
                         digest = hashlib.sha1(b'blob %d\0' % size)
                         received = 0
@@ -149,7 +166,7 @@ class SkinCache:
         if not done.wait(max(0,deadline-time.monotonic())):
             raise TimeoutError('Skin download waiting limit reached')
         if errors:
-            raise RuntimeError('Skin transfer failed; check network/proxy or checksum') from None
+            raise RuntimeError('Skin transfer failed; check network connection or checksum') from None
 
     def ensure(self, identifier):
         deadline = time.monotonic()+wait_limit()
@@ -169,7 +186,20 @@ class SkinCache:
             target = RepoDownloader()._resolve_local_path(path)
             if target is None: raise ValueError('Unsafe skin path')
             if not target.is_file() or blob_sha(target) != manifest.files[path][0]:
-                self.transfer(manifest, path, target, deadline)
+                transfer_started = time.monotonic()
+                self._emit_event(status="downloading", skin_id=str(identifier))
+                try:
+                    self.transfer(manifest, path, target, deadline)
+                except Exception as err:
+                    self._emit_event(status="failed", skin_id=str(identifier), error=str(err))
+                    raise
+                elapsed = time.monotonic() - transfer_started
+                self._emit_event(
+                    status="downloaded",
+                    skin_id=str(identifier),
+                    elapsed_s=round(elapsed, 2),
+                    node=self.last_node or "",
+                )
             os.utime(target, None)
             self.protected[target.resolve()] = time.monotonic()+120
             self.trim()
@@ -232,11 +262,35 @@ class SkinCache:
                 self.estimate_seconds=estimated
                 log.info('[DOWNLOAD] Test skin %.2fs; median-size estimate %.2fs (estimate only)',time.monotonic()-started,estimated)
                 if estimated>wait_limit() and notify:
-                    network_warning(tray,'预计下载时间超过等待上限。请从托盘“代理设置”启用代理后重新测速。')
+                    network_warning(tray,'预计下载时间超过等待上限。请检查网络连接或稍后重试。')
             except (OSError,requests.RequestException,ValueError,RuntimeError):
-                if notify: network_warning(tray,'GitHub 皮肤测速失败或超时。请从托盘“代理设置”配置代理。')
+                if notify: network_warning(tray,'GitHub 皮肤测速失败或超时。请检查网络连接或稍后重试。')
             self.trim()
         return True
+
+    def speed_test(self) -> dict:
+        """Reset node cooldowns and run a real manifest + smallest-skin speed test."""
+        from utils.download.network_route import _pool
+        _pool.reset_failures()
+        self.rate = None
+        self.sample_seconds = None
+        self.estimate_seconds = None
+        try:
+            self.initialize(notify=False)
+            if self.rate and self.sample_seconds is not None and self.estimate_seconds is not None:
+                limit = wait_limit()
+                return {
+                    "ok": True,
+                    "node": self.last_node or "",
+                    "sampleSeconds": round(self.sample_seconds, 2),
+                    "estimateSeconds": round(self.estimate_seconds, 2),
+                    "rateBytesPerSec": int(self.rate),
+                    "waitSeconds": limit,
+                    "withinLimit": bool(self.estimate_seconds <= limit),
+                }
+        except Exception:
+            log.warning('[DOWNLOAD] Client speed test failed', exc_info=True)
+        return {"ok": False, "error": "测速失败或超时，请检查网络连接后重试。"}
 
 
 cache = SkinCache()

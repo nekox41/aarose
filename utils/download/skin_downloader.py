@@ -289,9 +289,9 @@ def download_skins_on_startup(
         return result
         
     except Exception as e:
-        log.error("Skin startup preparation failed; check download/proxy settings")
+        log.error("Skin startup preparation failed; check network settings")
         from utils.download.skin_cache import network_warning
-        network_warning(tray_manager, "GitHub 连接失败或超时。请从托盘“代理设置”配置代理后重试。")
+        network_warning(tray_manager, "GitHub 连接失败或超时。请检查网络连接或稍后重试。")
         if injection_manager:
             injection_manager.initialize_when_ready()
         return False

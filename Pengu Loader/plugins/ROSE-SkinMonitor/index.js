@@ -456,6 +456,11 @@ function setupBridgeSocket() {
       return;
     }
 
+    if (data && data.type === "skin-download-status") {
+      handleSkinDownloadStatus(data);
+      return;
+    }
+
     if (data && data.type === "phase-change" && data.phase === "Lobby") {
       lastLoggedSkin = null;
       console.log(`${LOG_PREFIX} Reset skin state for new game (Lobby phase)`);
@@ -717,6 +722,100 @@ function stop() {
   if (bridgeSocket) {
     bridgeSocket.close();
     bridgeSocket = null;
+  }
+}
+
+let _skinDownloadToastTimer = null;
+let _skinDownloadAudio = null;
+
+function playSkinDownloadedSound() {
+  try {
+    const url = `http://127.0.0.1:${BRIDGE_PORT}/asset/sfx-soc-ui-click-generic.ogg`;
+    if (!_skinDownloadAudio || _skinDownloadAudio.src !== url) {
+      _skinDownloadAudio = new Audio(url);
+      _skinDownloadAudio.volume = 0.6;
+    }
+    _skinDownloadAudio.currentTime = 0;
+    const played = _skinDownloadAudio.play();
+    if (played && typeof played.catch === "function") {
+      played.catch(() => playSkinDownloadedFallbackTone());
+    }
+  } catch (_) {
+    playSkinDownloadedFallbackTone();
+  }
+}
+
+function playSkinDownloadedFallbackTone() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1320, ctx.currentTime + 0.08);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.18);
+    osc.onended = () => ctx.close().catch(() => {});
+  } catch (_) {}
+}
+
+function getOrCreateSkinDownloadToast() {
+  let toast = document.getElementById("aarose-skin-download-toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "aarose-skin-download-toast";
+    toast.style.cssText = [
+      "position: fixed",
+      "top: 72px",
+      "left: 50%",
+      "transform: translateX(-50%)",
+      "z-index: 99999",
+      "pointer-events: none",
+      "padding: 8px 16px",
+      "border-radius: 4px",
+      "background: rgba(1, 10, 19, 0.92)",
+      "color: #f0e6d2",
+      "font-size: 13px",
+      "box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55)",
+      "transition: opacity 0.25s ease",
+      "opacity: 0",
+    ].join(";");
+    document.body.appendChild(toast);
+  }
+  return toast;
+}
+
+function handleSkinDownloadStatus(payload) {
+  if (!payload || !document.body) return;
+  const toast = getOrCreateSkinDownloadToast();
+  if (_skinDownloadToastTimer) {
+    clearTimeout(_skinDownloadToastTimer);
+    _skinDownloadToastTimer = null;
+  }
+  const skinName = payload.skinName ? `：${payload.skinName}` : "";
+  if (payload.status === "downloading") {
+    toast.style.border = "1px solid #c8aa6e";
+    toast.textContent = `正在下载皮肤${skinName}…`;
+    toast.style.opacity = "1";
+    _skinDownloadToastTimer = setTimeout(() => { toast.style.opacity = "0"; }, 30000);
+  } else if (payload.status === "downloaded") {
+    const elapsed = Number(payload.elapsedSeconds || 0).toFixed(1);
+    toast.style.border = "1px solid #46c97a";
+    toast.textContent = `✓ 皮肤下载完成${skinName}（${elapsed}s）`;
+    toast.style.opacity = "1";
+    playSkinDownloadedSound();
+    _skinDownloadToastTimer = setTimeout(() => { toast.style.opacity = "0"; }, 2500);
+  } else if (payload.status === "failed") {
+    toast.style.border = "1px solid #e05a5a";
+    toast.textContent = "✕ 皮肤下载失败或超时，请重试";
+    toast.style.opacity = "1";
+    _skinDownloadToastTimer = setTimeout(() => { toast.style.opacity = "0"; }, 3500);
   }
 }
 

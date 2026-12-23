@@ -218,6 +218,11 @@ class SkinInjector:
         )
         if loading_name_mod:
             mod_names.append(loading_name_mod)
+        if self.game_dir:
+            from ..mods.skin_sounds import build as build_skin_sounds
+            sound_mod = build_skin_sounds(self.game_dir, Path(target_dir), mod_folder.name)
+            if sound_mod and sound_mod not in mod_names:
+                mod_names.append(sound_mod)
         return mod_names
 
     def inject_skin(
@@ -269,6 +274,10 @@ class SkinInjector:
                 extra = extra_mods_callback(self)
                 if extra:
                     mod_names.extend(extra)
+                    from ..mods.skin_sounds import sound_mods
+                    for sound_mod in sound_mods(self.game_dir, self.mods_dir, extra):
+                        if sound_mod not in mod_names:
+                            mod_names.append(sound_mod)
                     log.info(f"[INJECT] Including {len(extra)} party/extra mod(s): {', '.join(extra)}")
             except Exception as e:
                 log.warning(f"[INJECT] Extra mods callback failed: {e}")
@@ -321,6 +330,11 @@ class SkinInjector:
         if not mod_names:
             log.info("[INJECT] No party/extra mods to inject")
             return False
+
+        from ..mods.skin_sounds import sound_mods
+        for sound_mod in sound_mods(self.game_dir, self.mods_dir, mod_names):
+            if sound_mod not in mod_names:
+                mod_names.append(sound_mod)
 
         log.info(f"[INJECT] Injecting {len(mod_names)} party/extra mod(s): {', '.join(mod_names)}")
         result = self._mk_run_overlay(mod_names, timeout, stop_callback)

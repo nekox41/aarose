@@ -2,6 +2,7 @@
   "schema": 1,
   "source": "https://github.akams.cn/",
   "catalog_source": "https://raw.githubusercontent.com/hubporg/ghproxy-next/58144ee32910a67c62e10638f0ccbf6c75a68ca5/components/nodes.ts",
+  "priority_nodes": [],
   "nodes": [
     "gh-proxy.com",
     "ghfast.top",

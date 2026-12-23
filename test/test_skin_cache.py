@@ -49,12 +49,11 @@ class CacheTests(unittest.TestCase):
             with self.assertRaises(TimeoutError):self.cache.fetch(Manifest('abc',{'skins/x':('0'*40,1)}),'skins/x',self.root/'x',time.monotonic()-1)
             session.assert_not_called()
 
-    def test_proxy_modes_do_not_change_lcu_sessions(self):
-        with patch('utils.download.skin_cache.get_config_option',side_effect=lambda section,key,default: {'proxy_mode':'custom','proxy_url':'socks5h://127.0.0.1:1080'}.get(key,default)):
-            session=network_session()
-            self.assertFalse(session.trust_env)
-            self.assertEqual(session.proxies['https'],'socks5h://127.0.0.1:1080')
-            session.close()
+    def test_network_session_ignores_env_proxy(self):
+        session=network_session()
+        self.assertFalse(session.trust_env)
+        self.assertEqual(session.proxies,{})
+        session.close()
 
     def test_startup_downloads_resources_and_one_speed_sample_only(self):
         self.cache.manifest=Manifest('abc',{'resources/en/ids.json':('0'*40,2),'skins/1/1001/1001.fantome':('0'*40,4),'skins/1/1002/1002.fantome':('0'*40,8)})
@@ -72,3 +71,45 @@ class CacheTests(unittest.TestCase):
                 with self.assertRaises(TimeoutError):self.cache.transfer(None,'x',self.root/'x',started+.03)
                 self.assertLess(time.monotonic()-started,.5)
         finally:release.set()
+
+    def test_speed_test_returns_structured_metrics(self):
+        def fake_init(notify=True):
+            self.cache.rate = 512000.0
+            self.cache.sample_seconds = 1.2
+            self.cache.estimate_seconds = 3.5
+            self.cache.last_node = 'fastly.jsdelivr.net'
+            return True
+
+        with patch.object(self.cache, 'initialize', side_effect=fake_init), \
+             patch('utils.download.skin_cache.wait_limit', return_value=15):
+            result = self.cache.speed_test()
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['node'], 'fastly.jsdelivr.net')
+        self.assertGreater(result['rateBytesPerSec'], 0)
+        self.assertTrue(result['withinLimit'])
+
+    def test_ensure_emits_download_events_only_on_network_transfer(self):
+        events = []
+        self.cache.set_event_callback(lambda **ev: events.append(ev))
+        data = b'skin'
+        sha = hashlib.sha1(b'blob 4\0' + data).hexdigest()
+        p = self.root / '1/1001/1001.fantome'
+        self.cache.manifest = Manifest('abc', {'skins/1/1001/1001.fantome': (sha, 4)})
+
+        def fake_transfer(manifest, path, target, deadline):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            self.cache.last_node = 'fastly.jsdelivr.net'
+
+        with patch.object(self.cache, 'transfer', side_effect=fake_transfer):
+            self.cache.ensure(1001)
+            self.assertEqual([e['status'] for e in events], ['downloading', 'downloaded'])
+            events.clear()
+            self.cache.ensure(1001)
+            self.assertEqual(events, [])
+
+        p.unlink()
+        with patch.object(self.cache, 'transfer', side_effect=TimeoutError('timeout')):
+            with self.assertRaises(TimeoutError):
+                self.cache.ensure(1001)
+        self.assertEqual([e['status'] for e in events], ['downloading', 'failed'])
