@@ -13,7 +13,7 @@ from injection.mods.skin_sounds import (
     sound_mods,
 )
 
-ENTRY_STRUCT = struct.Struct("<QIIIBBHIQ")
+ENTRY_STRUCT = struct.Struct("<QIIIBBHQ")
 HEADER_V34 = b"RW\x03\x04" + bytes(264)
 
 SFX_FROM = "ASSETS/Sounds/Wwise2016/SFX/Characters/Yasuo/Skins/Skin09/Yasuo_Skin09_SFX_audio.bnk"

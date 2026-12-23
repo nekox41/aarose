@@ -25,7 +25,7 @@ MANIFEST = "META/rose_sounds.json"
 FOLDER_PREFIX = "ROSE-SkinSounds-"
 
 _WAD_HEADER_V34 = b"RW\x03\x04" + bytes(264)
-_ENTRY_STRUCT = struct.Struct("<QIIIBBHIQ")
+_ENTRY_STRUCT = struct.Struct("<QIIIBBHQ")
 _LOCALE_RE = re.compile(r"^[A-Za-z]{2}_[A-Za-z]{2}$")
 
 
