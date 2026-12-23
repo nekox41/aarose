@@ -232,8 +232,8 @@ def check_single_instance() -> None:
             try:
                 ctypes.windll.user32.MessageBoxW(
                     0,
-                    "Another instance of Rose is already running!\n\nPlease close the existing instance before starting a new one.",
-                    "Rose - Instance Already Running",
+                    "aarose 已在运行中。\n\n请先关闭已运行的程序后再重新启动。",
+                    "aarose - 程序已在运行",
                     0x50010,
                 )
             except Exception:
@@ -249,9 +249,9 @@ def check_single_instance() -> None:
                 # MB_OK (0x0) + MB_ICONERROR (0x10) + MB_SETFOREGROUND (0x10000) + MB_TOPMOST (0x40000)
                 # = 0x50010 - Ensures dialog appears on top and gets focus
                 ctypes.windll.user32.MessageBoxW(
-                    0, 
-                    "Another instance of Rose is already running!\n\nPlease close the existing instance before starting a new one.",
-                    "Rose - Instance Already Running",
+                    0,
+                    "aarose 已在运行中。\n\n请先关闭已运行的程序后再重新启动。",
+                    "aarose - 程序已在运行",
                     0x50010  # MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST
                 )
             except (OSError, AttributeError) as e:

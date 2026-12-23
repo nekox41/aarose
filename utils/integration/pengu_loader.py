@@ -286,7 +286,7 @@ def _resolve_pengu_dir() -> Path:
                 dirs_exist_ok=True,
                 ignore=shutil.ignore_patterns("datastore"),
             )
-        except shutil.Error as exc:
+        except (shutil.Error, PermissionError, OSError) as exc:
             # copytree copies what it can and lists the rest. A running client
             # keeps core.dll loaded, so it can't be replaced: the hook runs the
             # loader already here. Running the bundled copy instead made Rose
@@ -427,7 +427,16 @@ def _signed_exit_code(code: int) -> int:
     return code - 2**32 if code >= 2**31 else code
 
 
+_last_cli_error: str = ""
+
+
+def get_last_cli_error() -> str:
+    """Return the most recent Pengu Loader CLI error output (empty on success)."""
+    return _last_cli_error
+
+
 def _run_cli_result(args: Sequence[str], ok_codes: Iterable[int] = (0,)) -> Optional[CommandResult]:
+    global _last_cli_error
     expected = tuple(ok_codes)
     command_args = tuple(str(arg) for arg in args)
     if not _is_available():
@@ -461,6 +470,7 @@ def _run_cli_result(args: Sequence[str], ok_codes: Iterable[int] = (0,)) -> Opti
     returncode = result.returncode
     command_result = CommandResult(command_args, returncode, stdout, stderr)
     if returncode not in expected:
+        _last_cli_error = (stderr or stdout or f"exit code {returncode}").strip()
         signed = _signed_exit_code(returncode) if returncode is not None else None
         unsigned = (returncode & 0xFFFFFFFF) if returncode is not None else None
         log.error(
@@ -478,6 +488,7 @@ def _run_cli_result(args: Sequence[str], ok_codes: Iterable[int] = (0,)) -> Opti
             pengu_log_tail,
         )
     else:
+        _last_cli_error = ""
         if stdout:
             log.debug('Pengu Loader CLI stdout: %s', stdout)
         if stderr:
@@ -880,6 +891,11 @@ def ensure_active_for_client() -> None:
 def is_client_restart_pending(pid: int) -> bool:
     """A client waiting for Rose's restart must not be diagnosed as a failed load."""
     return pid in _restart_pending
+
+
+def has_deferred_restart() -> bool:
+    """Return True if a client restart is still waiting for a safe phase."""
+    return bool(_restart_pending)
 
 
 def retry_deferred_restart() -> None:

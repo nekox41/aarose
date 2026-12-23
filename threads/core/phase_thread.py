@@ -44,6 +44,7 @@ class PhaseThread(threading.Thread):
         self.db = db
         self.last_phase = None
         self._last_raw_phase = None
+        self._last_deferred_restart_attempt = 0.0
         self._null_phase_streak = 0
 
         # Initialize handlers
@@ -69,12 +70,19 @@ class PhaseThread(threading.Thread):
 
             # A client restart Rose's loader deferred (the client wasn't ready,
             # or a champ select was on) happens once the client is readable in
-            # a safe phase: home ("None"), lobby or end of game
+            # a safe phase: home ("None"), lobby or end of game.
+            # Retry every 5s while deferred so we don't miss it if League.exe
+            # was still exiting or the client was already in Lobby on startup.
             if ph != self._last_raw_phase:
                 self._last_raw_phase = ph
-                if ph in ("None", "Lobby", "EndOfGame"):
-                    from utils.integration import pengu_loader
-                    pengu_loader.retry_deferred_restart()
+            if ph in ("None", "Lobby", "EndOfGame"):
+                from utils.integration import pengu_loader
+                if pengu_loader.has_deferred_restart():
+                    import time as _time
+                    now = _time.monotonic()
+                    if now - self._last_deferred_restart_attempt >= 5.0:
+                        self._last_deferred_restart_attempt = now
+                        pengu_loader.retry_deferred_restart()
 
             if ph == "None":
                 ph = None

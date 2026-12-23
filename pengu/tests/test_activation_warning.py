@@ -77,9 +77,8 @@ class PenguInjectionWarningTests(unittest.TestCase):
         self.assertEqual(report_issue.call_args[0][0], 'PENGU_INJECTION_FAILED')
         self.assertEqual(report_issue.call_args.kwargs['details'], {'client_pid': 123})
         text = message_box.call_args[0][1]
-        self.assertIn('Diagnose Rose startup', text)
-        self.assertIn('discord.gg/roseskins', text)
-        self.assertIn('github.com/Alban1911/Rose/issues', text)
+        self.assertIn('启动故障诊断', text)
+        self.assertIn('aarose\\logs', text)
 
     def test_a_dialog_error_is_logged_not_raised(self):
         with (

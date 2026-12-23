@@ -68,7 +68,7 @@ def _show_error(message: str) -> None:
         user32.MessageBoxW(
             None,
             message,
-            "Rose - Launcher",
+            "aarose - 启动器",
             MB_OK | MB_ICONERROR | MB_TOPMOST,
         )
         updater_log.error(f"Error dialog shown to user: {message}")
@@ -100,15 +100,15 @@ def _confirm_update(dialog: UpdateDialog, remote_version: str, local_version: st
     dialog.pump_messages()
 
     message = (
-        f"A new version of Rose is available.\n\n"
-        f"Current version: {local_version}\n"
-        f"New version: {remote_version}\n\n"
-        "Do you want to download and install it now?"
+        f"检测到 aarose 新版本。\n\n"
+        f"当前版本：{local_version}\n"
+        f"最新版本：{remote_version}\n\n"
+        "是否立即下载并安装更新？"
     )
     result = user32.MessageBoxW(
         dialog.hwnd or None,
         message,
-        "Rose update available",
+        "aarose - 发现新版本",
         MB_YESNO | MB_ICONINFORMATION | MB_DEFBUTTON2 | MB_TOPMOST,
     )
     accepted = result == IDYES

@@ -63,7 +63,7 @@ def request_admin_elevation():
         # Request elevation via ShellExecute with 'runas' verb
         if getattr(sys, 'frozen', False):
             # For compiled executable
-            ctypes.windll.shell32.ShellExecuteW(
+            ret = ctypes.windll.shell32.ShellExecuteW(
                 None,
                 "runas",
                 exe_path,
@@ -73,7 +73,7 @@ def request_admin_elevation():
             )
         else:
             # For Python script
-            ctypes.windll.shell32.ShellExecuteW(
+            ret = ctypes.windll.shell32.ShellExecuteW(
                 None,
                 "runas",
                 exe_path,
@@ -81,9 +81,12 @@ def request_admin_elevation():
                 None,
                 1  # SW_SHOWNORMAL
             )
-        
-        # Exit the current non-elevated process
-        sys.exit(0)
+
+        if ret > 32:
+            # Exit the current non-elevated process
+            sys.exit(0)
+        log.warning(f"Elevation request was cancelled or failed (ShellExecuteW returned {ret})")
+        return False
     except Exception as e:
         log.error(f"Failed to request elevation: {e}")
         return False
@@ -233,10 +236,9 @@ def show_message_box_threaded(message: str, title: str, flags: int = 0x40):
 def show_admin_required_dialog():
     """Show a dialog box explaining that admin rights are required"""
     show_message_box_threaded(
-        "Rose requires Administrator privileges to function properly.\n\n"
-        "The application will now request elevation.\n\n"
-        "Click 'Yes' on the UAC prompt to continue.",
-        "Administrator Rights Required",
+        "aarose 需要管理员权限才能正常加载插件和换肤。\n\n"
+        "请在 UAC 提示中点击“是”，或右键程序选择“以管理员身份运行”。",
+        "aarose - 需要管理员权限",
         0x30  # MB_ICONWARNING
     )
 
@@ -244,8 +246,8 @@ def show_admin_required_dialog():
 def show_autostart_success_dialog():
     """Show a dialog box confirming auto-start registration"""
     show_message_box_threaded(
-        "Rose will now start automatically when turn on your computer.",
-        "Auto-Start Enabled",
+        "aarose 已开启开机自启动，将在登录 Windows 时自动运行。",
+        "aarose - 已开启开机自启",
         0x40  # MB_ICONINFORMATION
     )
 
@@ -253,10 +255,9 @@ def show_autostart_success_dialog():
 def show_autostart_removed_dialog():
     """Show a dialog box confirming auto-start removal"""
     show_message_box_threaded(
-        "Rose has been removed from auto-start.\n\n"
-        "The application will no longer start automatically with Windows.\n\n"
-        "You can re-enable auto-start from the settings menu.",
-        "Auto-Start Removed",
+        "aarose 已关闭开机自启动。\n\n"
+        "程序将不再随 Windows 自动启动，您可随时在设置中重新开启。",
+        "aarose - 已关闭开机自启",
         0x40  # MB_ICONINFORMATION
     )
 
@@ -269,7 +270,17 @@ def ensure_admin_rights():
     This should be called at the very start of the application.
     """
     if not is_admin():
-        show_admin_required_dialog()
-        request_admin_elevation()
-        # If we reach here, elevation failed or was cancelled
-        sys.exit(1)
+        elevated = request_admin_elevation()
+        if not elevated:
+            # Synchronous MessageBox so it doesn't vanish on sys.exit(1)
+            try:
+                ctypes.windll.user32.MessageBoxW(
+                    None,
+                    "aarose 需要管理员权限才能正常加载插件和换肤。\n\n"
+                    "请在 UAC 提示中点击“是”，或右键程序选择“以管理员身份运行”。",
+                    "aarose - 需要管理员权限",
+                    0x50030,  # MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST
+                )
+            except Exception as e:
+                log.error(f"Error showing admin required dialog: {e}")
+            sys.exit(1)

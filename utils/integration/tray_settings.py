@@ -488,8 +488,8 @@ def show_injection_settings_dialog() -> None:
         log.error(f"[TraySettings] Failed to save injection threshold: {exc}")
         user32.MessageBoxW(
             None,
-            f"Failed to save settings:\n\n{exc}",
-            "Rose Settings",
+            f"保存设置失败：\n\n{exc}",
+            "aarose - 设置",
             MB_OK | MB_ICONERROR | MB_TOPMOST,
         )
         # Even if threshold save fails, fall through to process auto-start changes.

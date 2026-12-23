@@ -265,9 +265,8 @@ def _show_fallback_dll_dialog(reason="missing", detail="") -> str:
 
     title, status_title, status_body, steps, action = _dll_dialog_text(reason, detail)
     message = (
-        f"{status_title}\n\n{status_body}\n\nHow to fix it:\n{steps}\n\n"
-        "Discord: https://discord.gg/roseskins\n\n"
-        f"Press OK to {action.lower()}, or Cancel to close Rose."
+        f"{status_title}\n\n{status_body}\n\n修复步骤：\n{steps}\n\n"
+        f"点击“确定”{action}，或点击“取消”关闭 aarose。"
     )
     response = ctypes.windll.user32.MessageBoxW(
         0, message, title, 0x00000001 | 0x00000030 | 0x00040000
@@ -351,9 +350,8 @@ def _set_up_ltk_manager_path(tools_dir) -> Optional[bool]:
     if picked.name.lower() not in {name.lower() for name in LTK_MANAGER_EXECUTABLES}:
         ctypes.windll.user32.MessageBoxW(
             0,
-            f"{picked.name} is not LTK Manager.\n\nSelect ltk-manager.exe in the folder LTK Manager "
-            "is installed in.",
-            "Rose - LTK Manager Missing",
+            f"{picked.name} 不是 LTK Manager 可执行文件。\n\n请选择安装目录下的 ltk-manager.exe。",
+            "aarose - 未找到 LTK Manager",
             message_flags,
         )
         return None
@@ -361,9 +359,8 @@ def _set_up_ltk_manager_path(tools_dir) -> Optional[bool]:
     if ToolsManager(tools_dir).detect_ltk_manager() is None:
         ctypes.windll.user32.MessageBoxW(
             0,
-            "Rose could not save the path in its config.ini.\n\nCheck that Rose can write to "
-            "%LOCALAPPDATA%\\Rose, then try again.",
-            "Rose - LTK Manager Missing",
+            "无法将路径保存到 config.ini。\n\n请检查 aarose 是否对 %LOCALAPPDATA%\\aarose 具有写入权限后重试。",
+            "aarose - 未找到 LTK Manager",
             message_flags,
         )
         return None
@@ -406,8 +403,12 @@ def _check_dll_present() -> bool:
     invalid = tool_error(_get_tools_dir())
     if not invalid:
         return True
-    ctypes.windll.user32.MessageBoxW(0, f"Reinstall aarose. A bundled file is missing or changed: {invalid}",
-                                    "aarose · aameow", 0x00040010)
+    ctypes.windll.user32.MessageBoxW(
+        0,
+        f"请重新安装 aarose。内置文件缺失或已被修改：{invalid}",
+        "aarose - 文件校验失败",
+        0x00040010,
+    )
     return False
 
 
@@ -445,19 +446,19 @@ log = get_logger()
 
 
 def _warn_pengu_activation_failed() -> None:
-    """Tell the user Rose will not show in the client because Pengu Loader is not active.
-
-    Rose's own Troubleshooting panel lives in the client plugins, the part that
-    failed, so this has to be a Windows dialog. It runs on its own thread so
-    startup goes on while it is open.
-    """
+    """Tell the user aarose will not show in the client because Pengu Loader is not active."""
     log = get_logger()
-    log.error("[Pengu] Activation failed - Rose will not appear in the League client")
+    log.error("[Pengu] Activation failed - aarose will not appear in the League client")
+    cli_error = ""
+    try:
+        cli_error = pengu_loader.get_last_cli_error()
+    except Exception:
+        pass
     report_issue(
         "PENGU_ACTIVATION_FAILED",
         "error",
-        "Pengu Loader could not be activated, so Rose did not appear in the League client.",
-        hint="Close the League client, then restart Rose. If it happens again, make sure your antivirus is not blocking Pengu Loader.",
+        "Pengu Loader could not be activated, so aarose did not appear in the League client.",
+        hint="请关闭英雄联盟客户端后重新启动 aarose，并查看 %LOCALAPPDATA%\\aarose\\logs\\。",
     )
     if sys.platform != "win32":
         return
@@ -465,13 +466,23 @@ def _warn_pengu_activation_failed() -> None:
     def show():
         import ctypes
         try:
+            body = (
+                "aarose 无法激活 Pengu Loader，客户端内将不会显示换肤界面。\n\n"
+                "请关闭英雄联盟客户端后重新启动 aarose。"
+            )
+            if cli_error:
+                body += f"\n\n错误信息：\n{cli_error}"
+            lower_err = cli_error.lower()
+            if any(tok in lower_err for tok in ("unauthorized", "access", "denied")) or "未经授权" in cli_error:
+                body += (
+                    "\n\n可能是安全软件（如火绒、360安全卫士、腾讯电脑管家、Windows 安全中心）的"
+                    "“映像劫持/注册表防护”拦截了 Pengu Loader，请将其加入白名单后重试。"
+                )
+            body += "\n\n详细日志位于：%LOCALAPPDATA%\\aarose\\logs\\"
             ctypes.windll.user32.MessageBoxW(
                 0,
-                "Rose could not activate Pengu Loader, so it will not appear in the League client.\n\n"
-                "Close the League client, then restart Rose.\n"
-                "If it happens again, make sure your antivirus is not blocking Pengu Loader.\n\n"
-                "Details are in %LOCALAPPDATA%\\Rose\\logs\\",
-                "Rose - Pengu Loader",
+                body,
+                "aarose - Pengu Loader 启动失败",
                 0x50030,  # MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST
             )
         except Exception as e:
@@ -482,15 +493,14 @@ def _warn_pengu_activation_failed() -> None:
 
 def _warn_pengu_injection_failed(client_pid: int) -> None:
     """Pengu Loader was activated, but the client checked once the LCU was up
-    has no Pengu module and Rose's plugin never reached the bridge
-    (utils.integration.startup_verifier). Called on the verifier's thread."""
+    has no Pengu module and aarose's plugin never reached the bridge."""
     log = get_logger()
     report_issue(
         "PENGU_INJECTION_FAILED",
         "error",
-        "Pengu Loader was not loaded into the League client, so Rose did not appear in it.",
+        "Pengu Loader was not loaded into the League client, so aarose did not appear in it.",
         details={"client_pid": client_pid},
-        hint="Right-click Rose in the system tray and choose Diagnose Rose startup.",
+        hint="右键系统托盘中的 aarose 图标选择“启动故障诊断”，并查看 %LOCALAPPDATA%\\aarose\\logs\\。",
     )
     if sys.platform != "win32":
         return
@@ -499,13 +509,10 @@ def _warn_pengu_injection_failed(client_pid: int) -> None:
     try:
         ctypes.windll.user32.MessageBoxW(
             0,
-            "Rose did not load into this League client: Pengu Loader's DLL is missing from it.\n\n"
-            "Right-click Rose's system tray icon and choose Diagnose Rose startup. "
-            "Keep League open while collecting the report.\n\n"
-            "Then send report.txt and report.json on the Rose Discord (https://discord.gg/roseskins) "
-            "or in a GitHub issue (https://github.com/Alban1911/Rose/issues), so we can find out why. "
-            "You can also paste them into an AI assistant for a first look.",
-            "Rose - Client injection failed",
+            "aarose 未能注入当前英雄联盟客户端：客户端进程中未检测到 Pengu Loader 模块。\n\n"
+            "请保持客户端开启，右键系统托盘中的 aarose 图标选择“启动故障诊断”收集诊断报告，"
+            "并查看日志目录：\n%LOCALAPPDATA%\\aarose\\logs\\",
+            "aarose - 客户端注入未生效",
             0x50030,  # MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST
         )
     except Exception as e:
@@ -762,7 +769,11 @@ def run_league_unlock(args: Optional[argparse.Namespace] = None,
 
 
 def main() -> None:
-    """Program entry point that prepares and launches Rose."""
+    """Program entry point that prepares and launches aarose."""
+    if sys.platform == "win32":
+        from utils.system.admin_utils import ensure_admin_rights
+        ensure_admin_rights()
+
     args = setup_arguments()
     # Update before checking the DLL: a Rose that refuses to start still
     # receives the version that fixes its check
@@ -797,16 +808,16 @@ if __name__ == "__main__":
             report_issue(
                 "FATAL_CRASH",
                 "error",
-                "Rose crashed unexpectedly.",
+                "aarose crashed unexpectedly.",
                 details={"type": type(e).__name__, "error": str(e)},
-                hint="Check %LOCALAPPDATA%\\Rose\\logs\\ for details.",
+                hint="请查看 %LOCALAPPDATA%\\aarose\\logs\\ 了解详情。",
             )
         except Exception:
             pass
         
         error_msg = f"""
 ================================================================================
-FATAL ERROR - Rose Crashed
+FATAL ERROR - aarose Crashed
 ================================================================================
 Error: {e}
 Type: {type(e).__name__}
@@ -816,7 +827,7 @@ Traceback:
 ================================================================================
 
 This error has been logged. Please report this issue with the log file.
-Log location: Check %LOCALAPPDATA%\\Rose\\logs\\
+Log location: Check %LOCALAPPDATA%\\aarose\\logs\\
 ================================================================================
 """
         
@@ -834,8 +845,8 @@ Log location: Check %LOCALAPPDATA%\\Rose\\logs\\
             try:
                 ctypes.windll.user32.MessageBoxW(
                     0,
-                    f"Rose crashed with an unhandled error:\n\n{str(e)}\n\nError type: {type(e).__name__}\n\nPlease check the log file in:\n%LOCALAPPDATA%\\Rose\\logs\\",
-                    "Rose - Fatal Error",
+                    f"aarose 发生未处理的错误并已退出：\n\n{str(e)}\n\n错误类型：{type(e).__name__}\n\n请查看日志文件：\n%LOCALAPPDATA%\\aarose\\logs\\",
+                    "aarose - 严重错误",
                     0x50010  # MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST
                 )
             except Exception:
