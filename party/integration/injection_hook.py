@@ -236,7 +236,19 @@ def prepare_peer_skin(
 
 
 def _resolve_skin_zip(skin_data: PartySkinData, injector, classic: bool = False) -> Optional[Path]:
-    """Find the skin (or chroma) file of a party member's official skin"""
+    """Find the skin (or chroma) file of a party member's official skin.
+
+    Checks %LOCALAPPDATA%\\aarose\\skins\\party_cache\\ first for skins
+    received over direct P2P, then falls back to the local skin downloader/resolver.
+    """
+    from ..network.direct_party import find_cached_party_skin
+
+    if not skin_data.chroma_id and not classic:
+        cached = find_cached_party_skin(skin_data.skin_id)
+        if cached and cached.exists():
+            log.info(f"[PARTY_INJECT] Using P2P cached skin: {cached.name}")
+            return cached
+
     skin_name = f"skin_{skin_data.skin_id}"
 
     if skin_data.chroma_id:

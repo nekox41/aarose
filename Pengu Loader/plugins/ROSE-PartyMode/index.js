@@ -860,25 +860,28 @@
             const cs = (peer.connection_state || "disconnected").toLowerCase();
             const isWaiting = cs === "connecting" || cs === "handshaking";
             const statusText = isWaiting
-              ? t("Waiting for your friend")
+              ? "等待好友加入"
               : cs === "connected"
-                ? (peer.in_lobby ? t("In lobby") : t("Connected"))
+                ? (peer.in_lobby ? "在大厅中" : "已连接")
                 : cs === "reconnecting"
-                  ? t("Reconnecting...")
-                  : t("Disconnected");
-            const displayName = isWaiting ? escapeHtml(t("Friend")) : escapeHtml(peer.summoner_name);
+                  ? "重连中..."
+                  : "已断开";
+            const transportLabel = peer.transport_mode === "direct" ? "直连" : "中继";
+            const skinSyncMap = { ready: "已就绪", receiving: "接收中", downloading: "下载中" };
+            const skinSyncLabel = skinSyncMap[peer.skin_status] || "已就绪";
+            const displayName = isWaiting ? escapeHtml("好友") : escapeHtml(peer.summoner_name);
             const lobbyStatus = peer.in_lobby ? "in-lobby" : "";
             const skinInfo = peer.skin_selection
-              ? t("Skin: {id}", { id: peer.skin_selection.skin_id })
-              : "";
+              ? `皮肤: ${peer.skin_selection.skin_id} · ${skinSyncLabel}`
+              : skinSyncLabel;
 
             return `
             <div class="peer-item" data-summoner-id="${peer.summoner_id}">
               <div class="peer-info">
                 <span class="peer-name">${displayName}</span>
                 ${isWaiting ? '<span class="peer-status waiting"><span class="spinner"></span> ' : `<span class="peer-status ${lobbyStatus}">`}
-                ${escapeHtml(statusText)}</span>
-                ${skinInfo ? `<span class="peer-skin">${skinInfo}</span>` : ""}
+                ${escapeHtml(statusText)} · ${escapeHtml(transportLabel)}</span>
+                ${skinInfo ? `<span class="peer-skin">${escapeHtml(skinInfo)}</span>` : ""}
               </div>
               <button class="peer-remove" title="${escapeHtml(t("Remove from your party"))}" onclick="window.rosePartyRemovePeer(${peer.summoner_id})">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
