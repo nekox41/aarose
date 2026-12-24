@@ -176,3 +176,6 @@ relay-worker/.wrangler/
 !/test/test_shutdown.py
 
 !/test/test_network_route.py
+
+cloudflare-worker/.wrangler/
+

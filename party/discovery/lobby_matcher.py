@@ -61,6 +61,18 @@ class LobbyMatcher:
 
         return summoner_ids
 
+    def get_lobby_party_id(self) -> Optional[str]:
+        """Get the current lobby's partyId from /lol-lobby/v2/lobby."""
+        try:
+            lobby_data = self.lcu.get("/lol-lobby/v2/lobby")
+            if lobby_data and isinstance(lobby_data, dict):
+                party_id = lobby_data.get("partyId")
+                if party_id:
+                    return str(party_id)
+        except Exception as e:
+            log.debug(f"[LOBBY] Error getting lobby partyId: {e}")
+        return None
+
     def get_champ_select_summoner_ids(self) -> Set[int]:
         """Get summoner IDs from champion select
 

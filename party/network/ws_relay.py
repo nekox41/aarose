@@ -26,7 +26,7 @@ try:
 except ImportError:
     _CONFIGURED_URL = ""
 
-RELAY_URL = os.environ.get("ROSE_RELAY_URL", _CONFIGURED_URL)
+RELAY_URL = os.environ.get("AAROSE_RELAY_URL") or os.environ.get("ROSE_RELAY_URL") or _CONFIGURED_URL
 PING_INTERVAL = 25.0
 CONNECT_TIMEOUT = 15.0
 # Wait before each reconnect attempt, in seconds
@@ -145,6 +145,7 @@ class PartyRelay:
         # Callbacks
         self._on_members_changed: Optional[Callable[["PartyRelay"], None]] = None
         self._on_connection_changed: Optional[Callable[["PartyRelay"], None]] = None
+        self._on_signal: Optional[Callable[["PartyRelay", dict], None]] = None
 
     @property
     def connected(self) -> bool:
@@ -159,11 +160,26 @@ class PartyRelay:
         self,
         on_members_changed: Optional[Callable[["PartyRelay"], None]] = None,
         on_connection_changed: Optional[Callable[["PartyRelay"], None]] = None,
+        on_signal: Optional[Callable[["PartyRelay", dict], None]] = None,
     ):
         """on_members_changed: member list changed (join/leave/state update).
-        on_connection_changed: connection lost or restored."""
+        on_connection_changed: connection lost or restored.
+        on_signal: P2P hole-punching signaling message received."""
         self._on_members_changed = on_members_changed
         self._on_connection_changed = on_connection_changed
+        self._on_signal = on_signal
+
+    async def send_signal(self, payload: dict):
+        """Send a P2P hole-punching signal (endpoints, public key, punch trigger)."""
+        ws = self._ws
+        if ws is None or not self._connected or self._replaced:
+            return
+        msg = dict(payload)
+        msg["type"] = "signal"
+        try:
+            await ws.send(json.dumps(msg))
+        except ConnectionClosed:
+            pass
 
     async def connect(self, timeout: float = CONNECT_TIMEOUT) -> bool:
         """Join the room. Returns False if the room can't be reached;
@@ -373,6 +389,13 @@ class PartyRelay:
                     log.info(f"[RELAY] Room {self.room_key[:8]}: this account joined it from another connection")
                     self._replaced = True
                     return
+                if isinstance(msg, dict) and msg.get("type") == "signal":
+                    if self._on_signal:
+                        try:
+                            self._on_signal(self, msg)
+                        except Exception as e:
+                            log.debug(f"[RELAY] Signal callback error: {e}")
+                    continue
                 if isinstance(msg, dict) and msg.get("type") == "members":
                     members = msg.get("members")
                     self.members = [m for m in members if isinstance(m, dict)] if isinstance(members, list) else []

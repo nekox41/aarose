@@ -19,6 +19,8 @@ class PartyPeerState:
     summoner_name: str = "Unknown"
     connected: bool = False
     connection_state: str = "disconnected"  # connecting, handshaking, connected, disconnected, dead
+    transport_mode: str = "relay"  # direct | relay
+    skin_status: str = "ready"  # ready | receiving | downloading
     in_lobby: bool = False
     skin_selection: Optional[SkinSelection] = None
 
@@ -49,6 +51,8 @@ class PartyState:
         summoner_name: str = "Unknown",
         connected: bool = False,
         connection_state: str = "disconnected",
+        transport_mode: str = "relay",
+        skin_status: str = "ready",
     ):
         """Add or update a peer"""
         with self._lock:
@@ -56,12 +60,16 @@ class PartyState:
                 self.peers[summoner_id].summoner_name = summoner_name
                 self.peers[summoner_id].connected = connected
                 self.peers[summoner_id].connection_state = connection_state
+                self.peers[summoner_id].transport_mode = transport_mode
+                self.peers[summoner_id].skin_status = skin_status
             else:
                 self.peers[summoner_id] = PartyPeerState(
                     summoner_id=summoner_id,
                     summoner_name=summoner_name,
                     connected=connected,
                     connection_state=connection_state,
+                    transport_mode=transport_mode,
+                    skin_status=skin_status,
                 )
 
     def remove_peer(self, summoner_id: int):
@@ -155,6 +163,8 @@ class PartyState:
                         "summoner_name": p.summoner_name,
                         "connected": p.connected,
                         "connection_state": p.connection_state,
+                        "transport_mode": p.transport_mode,
+                        "skin_status": p.skin_status,
                         "in_lobby": p.in_lobby,
                         "skin_selection": (
                             p.skin_selection.to_dict() if p.skin_selection else None

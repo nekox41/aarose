@@ -12,6 +12,7 @@ still see everybody.
 """
 
 import asyncio
+import hashlib
 import os
 import re
 import time
@@ -46,6 +47,8 @@ PEER_WAIT_TIMEOUT = 4.0
 MAX_ROOMS = 8
 # Before retrying an advertised room that couldn't be reached
 FOLLOW_RETRY_S = 60.0
+# Hole-punching timeout before falling back to Worker relay
+PUNCH_TIMEOUT_S = 5.0
 _ROOM_KEY_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
@@ -84,8 +87,13 @@ class PartyManager:
         # Networking
         self._my_key: Optional[bytes] = None
         self._home_room: Optional[str] = None
+        self._auto_lobby_room: Optional[str] = None
+        self._auto_lobby_party_id: Optional[str] = None
         self._relays: Dict[str, PartyRelay] = {}
         self._direct: Optional[DirectParty] = None
+        self._peer_punch_start: Dict[int, float] = {}
+        self._peer_transport: Dict[int, str] = {}  # sid -> "direct" | "relay"
+        self._peer_skin_status: Dict[int, str] = {}  # sid -> "ready" | "receiving" | "downloading"
         self._unreachable_rooms: Dict[str, float] = {}
 
         # Our skin pick and the full state last sent to our rooms
@@ -157,13 +165,31 @@ class PartyManager:
             self._home_room = compute_room_key(my_summoner_id, self._my_key)
             self._running = True
 
-            if os.environ.get("AAROSE_PARTY_TRANSPORT", "direct").lower() == "relay":
+            mode = os.environ.get("AAROSE_PARTY_TRANSPORT", "hybrid").lower()
+            if mode == "relay":
                 error = await self._join_room(self._home_room)
                 if error:
                     raise RuntimeError(Text("Couldn't reach the party server: {error}", error=error))
-            else:
+            elif mode == "direct":
                 self._direct = DirectParty(my_summoner_id, my_summoner_name, self._refresh_peers)
+                self._direct.set_skin_status_callback(self._on_peer_skin_status)
                 await self._direct.start()
+            else:
+                # Default hybrid mode: DirectParty UDP hole-punching + Worker signaling & relay fallback
+                self._direct = DirectParty(my_summoner_id, my_summoner_name, self._refresh_peers)
+                self._direct.set_skin_status_callback(self._on_peer_skin_status)
+                try:
+                    await self._direct.start()
+                except Exception as direct_err:
+                    log.warning("[PARTY] DirectParty unavailable, falling back to relay only: %s", direct_err)
+                    self._direct = None
+                error = await self._join_room(self._home_room)
+                if error and not self._direct:
+                    raise RuntimeError(Text("Couldn't reach the party server: {error}", error=error))
+                elif error:
+                    log.warning("[PARTY] Relay unreachable in hybrid mode, continuing direct-only: %s", error)
+                else:
+                    await self._send_direct_signal()
 
             self.party_state.enabled = True
             self.party_state.connection = "online"
@@ -172,7 +198,7 @@ class PartyManager:
             self._lobby_check_task = asyncio.create_task(self._lobby_check_loop())
             self._skin_broadcast_task = asyncio.create_task(self._skin_broadcast_loop())
 
-            log.info("[PARTY] Party mode enabled (%s)", "direct" if self._direct else "relay")
+            log.info("[PARTY] Party mode enabled (mode=%s, direct=%s, relay=%s)", mode, bool(self._direct), bool(self._relays))
             self._notify_state_change()
             return self.party_state.my_token
 
@@ -207,6 +233,11 @@ class PartyManager:
 
         self._unreachable_rooms.clear()
         self._ignored_peers.clear()
+        self._peer_punch_start.clear()
+        self._peer_transport.clear()
+        self._peer_skin_status.clear()
+        self._auto_lobby_room = None
+        self._auto_lobby_party_id = None
         self._skin_state = None
         self._published_state = None
         self.party_state.clear_all()
@@ -335,9 +366,62 @@ class PartyManager:
         relay.set_callbacks(
             on_members_changed=self._on_relay_members_changed,
             on_connection_changed=self._on_relay_connection_changed,
+            on_signal=self._on_relay_signal,
         )
         self._relays[room_key] = relay
         return relay
+
+    def _on_peer_skin_status(self, sid: int, status: str):
+        self._peer_skin_status[sid] = status
+        if sid in self.party_state.peers:
+            self.party_state.peers[sid].skin_status = status
+            self._notify_state_change()
+
+    async def _send_direct_signal(self, target_id: Optional[int] = None, punch: bool = True):
+        if not self._direct or not self._direct.addresses:
+            return
+        payload = {
+            "direct_endpoints": [list(ep) for ep in self._direct.addresses],
+            "direct_pub": self._direct.secret.hex(),
+            "punch": punch,
+        }
+        if target_id is not None:
+            payload["target_id"] = target_id
+        relays = list(self._relays.values())
+        if relays:
+            await asyncio.gather(*(r.send_signal(payload) for r in relays), return_exceptions=True)
+
+    def _on_relay_signal(self, relay: PartyRelay, msg: dict):
+        if not self._direct:
+            return
+        sid = _to_int(msg.get("summoner_id"))
+        endpoints = msg.get("direct_endpoints")
+        raw_pub = msg.get("direct_pub")
+        if not sid or sid == self.party_state.my_summoner_id or not endpoints or not raw_pub:
+            return
+        try:
+            self._direct.add_peer_signal(sid, raw_pub, endpoints)
+            self._peer_punch_start.setdefault(sid, time.monotonic())
+            asyncio.create_task(self._direct.send())
+            if msg.get("punch"):
+                asyncio.create_task(self._send_direct_signal(target_id=sid, punch=False))
+        except Exception as e:
+            log.debug("[PARTY] Ignoring invalid direct signal from %s: %s", sid, e)
+
+    async def broadcast_local_skin_zip(self, zip_path, skin_id: int, chroma_id=None, champion_id=None):
+        """Offer our downloaded skin .zip to all direct-connected peers."""
+        if not self._direct:
+            return 0
+        offered = 0
+        for sid in list(self._direct.peers):
+            if self._direct.is_peer_direct(sid):
+                if await self._direct.offer_skin(sid, zip_path, skin_id, chroma_id, champion_id):
+                    offered += 1
+        return offered
+
+    @staticmethod
+    def compute_lobby_room_key(party_id: str) -> str:
+        return hashlib.sha256(f"aarose-lobby:{party_id}".encode()).hexdigest()[:32]
 
     async def _connect_relay(self, relay: PartyRelay) -> Optional[str]:
         """Connect a registered room. Returns an error message on failure."""
@@ -474,6 +558,22 @@ class PartyManager:
 
     def _on_relay_members_changed(self, relay: PartyRelay):
         """Called by a relay when its member list changes."""
+        if self._direct:
+            for member in relay.members:
+                sid = _to_int(member.get("summoner_id"))
+                if not sid or sid == self.party_state.my_summoner_id:
+                    continue
+                endpoints = member.get("direct_endpoints")
+                raw_pub = member.get("direct_pub")
+                if endpoints and raw_pub:
+                    try:
+                        self._direct.add_peer_signal(sid, raw_pub, endpoints)
+                        self._peer_punch_start.setdefault(sid, time.monotonic())
+                        asyncio.create_task(self._direct.send())
+                    except Exception:
+                        pass
+            if any(m.get("summoner_id") != self.party_state.my_summoner_id for m in relay.members):
+                asyncio.create_task(self._send_direct_signal(punch=True))
         self._refresh_peers()
         self._follow_advertised_rooms()
 
@@ -490,11 +590,27 @@ class PartyManager:
             name = str(member.get("summoner_name") or "Unknown")
             if sid not in self.party_state.peers:
                 log.info(f"[PARTY] {name} joined the party")
+            is_direct = bool(self._direct and self._direct.is_peer_direct(sid))
+            if is_direct:
+                transport_mode = "direct"
+            else:
+                started = self._peer_punch_start.get(sid)
+                if started is None:
+                    self._peer_punch_start[sid] = time.monotonic()
+                    transport_mode = "relay"
+                elif time.monotonic() - started >= PUNCH_TIMEOUT_S:
+                    transport_mode = "relay"
+                else:
+                    transport_mode = self._peer_transport.get(sid, "relay")
+            self._peer_transport[sid] = transport_mode
+            skin_status = self._peer_skin_status.get(sid, "ready")
             self.party_state.add_peer(
                 sid,
                 summoner_name=name,
                 connected=connected,
                 connection_state="connected" if connected else "reconnecting",
+                transport_mode=transport_mode,
+                skin_status=skin_status,
             )
 
             selection = self._selection_from_member(sid, name, member)
@@ -546,6 +662,9 @@ class PartyManager:
                     continue
 
                 # LCU requests block: keep them off the event loop
+                party_id = await asyncio.to_thread(self._lobby_matcher.get_lobby_party_id)
+                await self._sync_auto_lobby_room(party_id)
+
                 lobby_ids = await asyncio.to_thread(self._lobby_matcher.get_all_summoner_ids)
                 changed = False
                 for sid, peer in list(self.party_state.peers.items()):
@@ -605,6 +724,26 @@ class PartyManager:
                 break
             except Exception as e:
                 log.info(f"[PARTY] Skin broadcast error: {e}")
+
+    async def _sync_auto_lobby_room(self, party_id: Optional[str]):
+        """Auto-join a Worker room derived from the LOL lobby partyId, and leave when exiting."""
+        if party_id == self._auto_lobby_party_id:
+            return
+        old_room = self._auto_lobby_room
+        self._auto_lobby_party_id = party_id
+        self._auto_lobby_room = None
+        if old_room and old_room != self._home_room and old_room in self._relays:
+            old_relay = self._relays.pop(old_room)
+            await old_relay.disconnect()
+            self._refresh_peers()
+        if party_id:
+            room_key = self.compute_lobby_room_key(party_id)
+            self._auto_lobby_room = room_key
+            if room_key not in self._relays and len(self._relays) < MAX_ROOMS:
+                log.info("[PARTY] Auto-joining lobby room %s", room_key[:8])
+                err = await self._join_room(room_key)
+                if not err and self._direct:
+                    await self._send_direct_signal(punch=True)
 
     def _resume_rooms(self):
         """Reconnect the rooms we stopped reconnecting to (see PartyRelay._run)."""

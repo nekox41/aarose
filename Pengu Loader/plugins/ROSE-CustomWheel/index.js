@@ -907,45 +907,10 @@
   }
 
   function createButton() {
-    if (button) {
-      return button;
-    }
-
-    try {
-      button = document.createElement("lol-uikit-flat-button");
-    } catch (e) {
-      button = document.createElement("div");
-    }
-    button.className = "lol-uikit-flat-button idle rose-custom-wheel-button";
-    button.textContent = tr("Custom mods");
-
-    // Ensure button has relative positioning for badge (only if not already positioned)
-    const computedStyle = window.getComputedStyle(button);
-    if (computedStyle.position === "static" || computedStyle.position === "") {
-      button.style.position = "relative";
-    }
-
-    // Create count badge
-    const countBadge = document.createElement("div");
-    countBadge.className = "count-badge social-count-badge";
-    countBadge.textContent = "0";
-    countBadge.style.display = "none"; // Hidden by default
-    // Defaults (can be overridden live in DevTools on the element via CSS variables)
-    countBadge.style.setProperty("--rose-badge-top", "-4px");
-    countBadge.style.setProperty("--rose-badge-right", "-17px");
-    countBadge.style.setProperty("--rose-badge-left", "auto");
-    countBadge.style.setProperty("--rose-badge-translate-x", "60%");
-    countBadge.style.setProperty("--rose-badge-translate-y", "-60%");
-    button.appendChild(countBadge);
-    button._countBadge = countBadge; // Store reference
-
-    button.addEventListener("click", (event) => {
-      event.stopPropagation();
-      event.preventDefault();
-      isOpen ? closePanel() : openPanel();
-    });
-
-    return button;
+    // 自定义模组按钮已移除；如 DOM 中残留则清理
+    document.querySelectorAll(BUTTON_SELECTOR).forEach((el) => el.remove());
+    button = null;
+    return null;
   }
 
   function createPanel() {
@@ -1959,71 +1924,12 @@
       return;
     }
 
-    createButton();
+    // 自定义模组按钮已移除：清理残留节点，不再向右下角挂载按钮
+    document.querySelectorAll(BUTTON_SELECTOR).forEach((el) => el.remove());
+    button = null;
     createPanel();
 
-    const targetContainer = findButtonContainer();
-    if (!targetContainer) {
-      // Retry after a short delay if container not found (DOM might not be ready)
-      setTimeout(() => {
-        if (championSelectRoot) {
-          const retryContainer = findButtonContainer();
-          if (retryContainer) {
-            attachToChampionSelect();
-          }
-        }
-      }, 100);
-      return;
-    }
-
-    // Remove button from old parent if it exists
-    if (button.parentNode) {
-      button.parentNode.removeChild(button);
-    }
-
-    // Ensure container has relative positioning for absolute child
-    const containerStyles = window.getComputedStyle(targetContainer);
-    if (containerStyles.position === "static") {
-      targetContainer.style.position = "relative";
-    }
-
-    // Position button absolutely above the container buttons
-    button.style.position = "absolute";
-    button.style.right = "0"; // Align with right edge of container
-    button.style.bottom = "100%"; // Position above container
-    button.style.marginBottom = "10px"; // 10px spacing above buttons
-    button.style.left = "";
-    button.style.top = "";
-    button.style.width = "auto";
-    button.style.height = "auto";
-    button.style.padding = "";
-    button.style.display = "block";
-    button.style.visibility = "visible";
-    button.style.opacity = "1";
-    button.style.zIndex = "";
-    button.style.transform = "";
-
-    // Ensure badge positioning works - button needs to be relative for badge absolute positioning
-    // But we need absolute for button positioning, so we'll use a wrapper or ensure badge uses button as reference
-    // Actually, absolute children can still position relative to absolute parents, so this should work
-
-    // Append to container (same structure as QUIT button)
-    targetContainer.appendChild(button);
-
-    // Store reference to container for repositioning
-    button._container = targetContainer;
-
-    // Force badge positioning after button is attached
-    if (button._countBadge) {
-      const badge = button._countBadge;
-      badge.style.position = "absolute";
-      badge.style.top = "0";
-      badge.style.left = "0";
-      badge.style.transform = "translate(-170%, -70%)";
-      badge.style.zIndex = "10";
-    }
-
-    if (panel.parentNode !== document.body) {
+    if (panel && panel.parentNode !== document.body) {
       document.body.appendChild(panel);
     }
   }
